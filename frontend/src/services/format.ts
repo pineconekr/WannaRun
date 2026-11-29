@@ -38,8 +38,8 @@ export function runTitle(iso: string): string {
   return `${WEEKDAYS[date.getDay()]}요일 ${slot} 러닝`;
 }
 
-// 영토 칸은 H3 해상도 11 육각형이고 평균 넓이는 약 2,150㎡입니다(위치와 무관하게 거의 일정).
-const H3_CELL_AREA_M2 = 2150;
+// 영토 칸은 H3 해상도 10 육각형이고 평균 넓이는 약 15,050㎡입니다(위치와 무관하게 거의 일정).
+const H3_CELL_AREA_M2 = 15050;
 const FOOTBALL_PITCH_M2 = 105 * 68;
 
 /** 영토 넓이를 축구장 개수로: "축구장 약 12개 넓이". 1개 미만이면 null. */

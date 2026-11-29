@@ -32,7 +32,7 @@ def territory(client, headers):
 def test_cells_along_is_ordered_unique_and_connected():
     assert len(cells_along([[35.1688, 129.1258]])) == 1
     cells = cells_along(EAST)
-    assert len(cells) == len(set(cells)) > 5
+    assert len(cells) == len(set(cells)) > 2
     assert cells[0] == h3.latlng_to_cell(35.1688, 129.1258, H3_RESOLUTION)
     assert cells[-1] == h3.latlng_to_cell(35.1688, 129.1300, H3_RESOLUTION)
     # 이어진 칸은 서로 이웃해야 합니다(경로에 구멍이 없음).
@@ -61,7 +61,7 @@ def test_run_claims_territory_and_later_run_only_adds_new_cells(api):
 
     post_run(client, headers, EAST)
     first = territory(client, headers)
-    assert first["resolution"] == H3_RESOLUTION and first["total"] == len(first["cells"]) > 5
+    assert first["resolution"] == H3_RESOLUTION and first["total"] == len(first["cells"]) > 2
 
     post_run(client, headers, EAST_LONGER)
     second = territory(client, headers)

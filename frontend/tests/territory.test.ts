@@ -19,7 +19,7 @@ const localStorage = {
 };
 Object.assign(globalThis, { window: Object.assign(new EventTarget(), { localStorage }) });
 
-const GUEST_KEY = 'wannarun-guest-territory-h3-v1';
+const GUEST_KEY = 'wannarun-guest-territory-h3-v2';
 const eastward: Position[] = [[35.1688, 129.1258], [35.1688, 129.1300]];
 const extended: Position[] = [[35.1688, 129.1258], [35.1688, 129.1340]];
 
@@ -42,7 +42,7 @@ test('a GPS jump over 1 km keeps only the two end cells', () => {
 
 test('cells are hexagons with [lat, lng] vertices', () => {
   const cells = Object.values(cellsAlong([eastward]));
-  assert.ok(cells.length > 5);
+  assert.ok(cells.length > 2);
   assert.ok(cells.every(cell => cell.positions.length === 6 && cell.positions.every(([lat, lng]) => lat > 35 && lat < 36 && lng > 129 && lng < 130)));
 });
 

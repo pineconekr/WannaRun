@@ -1,4 +1,4 @@
-// 땅따먹기: 러닝 경로가 지나간 H3 칸(해상도 11, 변 약 29m)을 영토로 보여줍니다.
+// 땅따먹기: 러닝 경로가 지나간 H3 칸(해상도 10, 변 약 76m)을 영토로 보여줍니다.
 // 로그인하면 서버(GET /users/me/territory)가 정본이고, 로그인 없이 둘러보는 동안만 이 브라우저에 저장합니다.
 // 칸마다 주인은 한 명이라, 다른 러너가 더 늦게 지나간 칸은 빼앗깁니다. 지도에 보이는 다른 러너의 칸(rivals)은
 // 로그인했을 때만 지도 영역별로 받아 오고, 누구의 칸인지는 알 수 없습니다.
@@ -20,9 +20,9 @@ export type Claim = { cells: Territory; added: string[]; stolen: string[]; total
 export type Area = { south: number; west: number; north: number; east: number };
 
 /** 서버의 H3_RESOLUTION, MAX_GAP_METERS와 같아야 합니다. */
-export const H3_RESOLUTION = 11;
+export const H3_RESOLUTION = 10;
 const MAX_GAP_METERS = 1000;
-const GUEST_STORAGE_KEY = 'wannarun-guest-territory-h3-v1';
+const GUEST_STORAGE_KEY = 'wannarun-guest-territory-h3-v2';
 
 const boundaries = new Map<string, TerritoryCell>();
 

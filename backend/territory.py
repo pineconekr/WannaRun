@@ -1,4 +1,4 @@
-# 땅따먹기: 러닝 경로가 지나간 H3 칸(해상도 11, 변 약 29m)을 차지합니다. 칸마다 주인은 한 명이고,
+# 땅따먹기: 러닝 경로가 지나간 H3 칸(해상도 10, 변 약 76m)을 차지합니다. 칸마다 주인은 한 명이고,
 # 그 칸을 지나간 가장 최근 러닝(시작 시각, 같으면 러닝 ID 순)의 주인이 가집니다. 다른 러너가 더 늦게 지나가면 빼앗깁니다.
 # 프론트(frontend/src/services/territory.ts)가 같은 알고리즘으로 칸을 미리 계산해 보여주고, 서버가 정본을 저장합니다.
 
@@ -16,7 +16,7 @@ from backend.auth import CurrentSession, Db
 from backend.models import Run, TerritoryCell, TerritoryOwner, User
 from backend.schemas import TerritoryAreaResponse, TerritoryResponse
 
-H3_RESOLUTION = 11
+H3_RESOLUTION = 10
 # 이보다 짧은 러닝(미터)은 영토에 더하지 않습니다. 프론트의 MIN_CLAIM_METERS와 같아야 합니다.
 MIN_CLAIM_METERS = 50
 # 이웃한 두 GPS 점이 이보다 멀면 중간 칸을 채우지 않습니다. 프론트의 MAX_GAP_METERS와 같아야 합니다.
@@ -25,8 +25,8 @@ INSERT_CHUNK = 500
 # 지도 영역 조회: 한 변이 이보다 넓으면(도) 거절하고, 칸이 이보다 많으면 잘라서 돌려줍니다.
 MAX_AREA_SPAN_DEG = 0.25
 MAX_AREA_CELLS = 5000
-# 칸 중심으로 영역을 고르므로 가장자리에 걸친 칸도 오도록 이만큼(도, 약 55m) 넓혀 찾습니다.
-AREA_PAD_DEG = 0.0005
+# 칸 중심으로 영역을 고르므로 가장자리에 걸친 칸도 오도록 이만큼(도, 약 110m) 넓혀 찾습니다.
+AREA_PAD_DEG = 0.001
 
 router = APIRouter(prefix="/api/users/me/territory", tags=["영토"])
 area_router = APIRouter(prefix="/api/territory", tags=["영토"])
