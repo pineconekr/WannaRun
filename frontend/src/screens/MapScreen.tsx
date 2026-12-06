@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import RunMap from '../components/map/RunMap';
 import { LiveClock } from '../components/LiveClock';
 import { SpeedChart } from '../components/SpeedChart';
-import { InlineConfirm } from '../components/ui';
+import { CourseMark, InlineConfirm } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import type { RankingEntry } from '../components/RankingItem';
 import { authRequest } from '../services/auth';
@@ -12,7 +12,7 @@ import { formatGap, formatKm } from '../services/format';
 import { HAPTIC, buzz } from '../services/haptics';
 import { nativeTracking, previewLocation, watchLocation, type LocationPosition } from '../services/location';
 import { MAX_ACCURACY_M, RunningSession, createRoutePlayer, distanceBetween, type RunResult } from '../services/tracking';
-import { clock, pace } from '../services/runRecords';
+import { clock, pace, readActiveRun, storeActiveRun } from '../services/runRecords';
 import { cellsAlong, claimTerritory, useRivalTerritory, useTerritory, type Claim, type Territory } from '../services/territory';
 import { CUSTOM_DEMO_ROUTE_EVENT, readCustomDemoRoute, saveCustomDemoRoute } from '../services/customDemoRoute';
 import { SUYEONG_A_ROUND_TRIP } from '../services/suyeongACourse';
@@ -26,6 +26,8 @@ const MIN_PACE_SPEED_MPS = 0.5;
 const MIN_CLAIM_METERS = 50;
 const NOTICE_HOLD_MS = 8000;
 const STALE_FIX_S = 10;
+// 달리는 중 기록을 기기에 남기는 간격. 앱이 닫혀도 이만큼까지만 잃습니다.
+const PERSIST_MS = 3000;
 
 type Preview = { kind: 'idle' } | { kind: 'searching' } | { kind: 'fix'; position: Position; accuracy: number };
 /** 이번 주 랭킹 추격: 출발 시점의 내 주간 거리 기준으로 앞 순위까지 남은 거리. 앞에 아무도 없으면 1위를 지키는 중. */
@@ -92,6 +94,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const lastBucket = useRef('');
   const liveRef = useRef<HTMLElement>(null);
   const scrolledFor = useRef<string | null>(null);
+  const lastPersist = useRef(0);
   const run = session.current;
   const phase = run?.phase ?? 'ready';
   const active = phase === 'running' || phase === 'paused';
@@ -107,6 +110,15 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const liveStolen = useMemo(() => liveFresh.filter(key => key in rivals).length, [liveFresh, rivals]);
 
   function draw() { render(value => value + 1); }
+
+  /** GPS 러닝을 기기에 남깁니다. 데모는 다시 재생하면 되므로 남기지 않습니다. */
+  function persist(force = false) {
+    const current = session.current;
+    if (!current || current.source !== 'gps' || current.phase === 'finished') return;
+    if (!force && Date.now() - lastPersist.current < PERSIST_MS) return;
+    lastPersist.current = Date.now();
+    storeActiveRun({ ...current.snapshot(), simulated: simulatedGps.current });
+  }
 
   function say(text: string, key = text) {
     const current = status.current;
@@ -156,6 +168,28 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   }, [active]);
   useEffect(() => () => { cleanup.current?.(); window.clearTimeout(status.current.timer); }, []);
   useEffect(() => { onActiveChange?.(active); }, [active, onActiveChange]);
+  // 앱이 닫혀 멈춘 러닝이 있으면 일시정지 상태로 되살립니다.
+  useEffect(() => {
+    if (session.current) return;
+    const saved = readActiveRun() as { simulated?: boolean } | null;
+    const restored = RunningSession.restore(saved);
+    if (!restored) { if (saved) storeActiveRun(null); return; }
+    simulatedGps.current = saved?.simulated === true;
+    beginSession(restored, '앱이 닫혀 있던 동안 멈춰 둔 러닝이에요. 이어서 달리거나 끝낼 수 있어요.');
+    extendLiveCells(restored);
+    watchGps(restored);
+    if (!simulatedGps.current) loadChase(restored);
+    draw();
+  }, []);
+  // 앱이 백그라운드로 가거나 닫히기 직전에 한 번 더 남깁니다.
+  useEffect(() => {
+    if (!active) return;
+    const flush = () => { if (document.visibilityState === 'hidden') persist(true); };
+    const leave = () => persist(true);
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', leave);
+    return () => { document.removeEventListener('visibilitychange', flush); window.removeEventListener('pagehide', leave); };
+  }, [active]);
   useEffect(() => {
     if (!autoStart) return;
     onAutoStarted?.();
@@ -294,6 +328,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     resetStatus('');
     draw();
     onFinish(result, claim);
+    storeActiveRun(null);
   }
 
   function loadChase(current: RunningSession) {
@@ -317,6 +352,13 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     const current = new RunningSession('gps');
     simulatedGps.current = false;
     beginSession(current, 'GPS 신호를 찾고 있어요…');
+    watchGps(current);
+    if (!cleanup.current) { session.current = null; return; }
+    loadChase(current);
+    draw();
+  }
+
+  function watchGps(current: RunningSession) {
     cleanup.current = watchLocation(update => {
       if (current !== session.current) return;
       // 모의 위치로 측정된 기록은 실제 순위에 포함하지 않음.
@@ -336,6 +378,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         say('GPS 연결됨 · 출발해도 좋아요', bucket);
       } else say(`GPS 신호 ${bucket}`, bucket);
       afterMove(current, update.timestamp);
+      persist();
       draw();
     }, error => {
       if (current !== session.current) return;
@@ -343,6 +386,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         if (current.points > 0) { finish(); setReadyNote(error.message); return; }
         cleanup.current?.(); cleanup.current = null;
         session.current = null;
+        storeActiveRun(null);
         resetStatus('');
         setReadyNote(error.message);
         draw();
@@ -352,9 +396,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       if (error.signal && current.points > 0) say('GPS 신호가 끊겼어요. 다시 잡히면 이어서 기록해요.', 'lost');
       else say(error.message, `error:${error.message}`);
     }, notice => { if (current === session.current) announce(notice); });
-    if (!cleanup.current) { session.current = null; return; }
-    loadChase(current);
-    draw();
   }
 
   function startDemo() {
@@ -397,6 +438,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       haptic(HAPTIC.pause, 0);
       say('일시정지 중 · 시간과 거리를 멈춰 두었어요', 'paused');
     }
+    persist(true);
     draw();
   }
 
@@ -414,7 +456,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const demoHint = route.length === 0 ? '지도를 눌러 출발점을 찍어 주세요.'
     : route.length === 1 ? '다음 지점을 하나 더 찍어 주세요.' : `${route.length}곳 찍었어요. 더 찍거나 바로 달려 보세요.`;
   const confirm = distance < 100
-    ? { message: `아직 ${formatKm(distance, 2)}km예요. 지금 끝내면 기록할 거리가 거의 없어요.`, confirmLabel: '그래도 종료' }
+    ? { message: `아직 ${formatKm(distance, 2)}km예요. 지금 끝내면 기록할 거리가 거의 없어요.`, confirmLabel: '그래도 끝내기' }
     : { message: liveFresh.length > 0 ? `지금 끝내면 +${liveFresh.length.toLocaleString('ko-KR')}칸이 내 땅이 돼요.` : '러닝을 끝내고 결과를 볼까요?', confirmLabel: '끝내고 결과 보기' };
 
   const liveClass = ['wr-live', phase === 'paused' && 'is-paused', searching && 'is-searching', stale && phase === 'running' && 'is-stale'].filter(Boolean).join(' ');
@@ -437,7 +479,11 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
             <span>{target.rank}위까지 {formatGap(target.gap - distance)}</span>
             <small>출발 시점 기준</small>
           </p>
-          <div className="wr-chase-track" aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, distance / target.gap)})` }} /></div>
+          <div className="wr-chase-track" aria-hidden="true">
+            <CourseMark kind="start" />
+            <span className="wr-chase-line"><span style={{ transform: `scaleX(${Math.min(1, distance / target.gap)})` }} /></span>
+            <CourseMark kind="control" />
+          </div>
         </> : <p className="wr-chase-label">
           <span>{chase.passed ? `${chase.passed}위 거리 돌파 · 저장하면 ${chase.passed}위` : '1위를 지키는 중'}</span>
         </p>}
@@ -445,11 +491,11 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       {searching && !nativeTracking && <p className="wr-live-hint">화면을 켜 둔 채로 달려 주세요</p>}
       <p className="wr-live-message" role="status">{message}</p>
       {confirmEnd ? <InlineConfirm className="wr-live-confirm" message={confirm.message}
-        cancelLabel="계속 달리기" confirmLabel={confirm.confirmLabel}
+        cancelLabel="취소" confirmLabel={confirm.confirmLabel}
         onCancel={() => setConfirmEnd(false)} onConfirm={finish} />
       : <div className="wr-actions">
         <button className="wr-primary-button" onClick={togglePause}>{phase === 'paused' ? '계속 달리기' : '일시정지'}</button>
-        <button className="wr-secondary-button" onClick={() => setConfirmEnd(true)}>러닝 종료</button>
+        <button className="wr-secondary-button" onClick={() => setConfirmEnd(true)}>러닝 끝내기</button>
       </div>}
     </section>}
     <RunMap cells={mapCells} fresh={active ? liveFresh : undefined} showTerritory={showTerritory} onToggleTerritory={toggleTerritory}

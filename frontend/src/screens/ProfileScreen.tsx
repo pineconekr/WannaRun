@@ -1,6 +1,7 @@
 import ProfileSetupScreen from './ProfileSetupScreen';
 import { loadProfile, saveProfile, emptyProfile, type RunnerProfile } from '../services/profile';
 import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import AuthScreen from './AuthScreen';
 import { useAuth } from '../components/AuthProvider';
 import { authRequest } from '../services/auth';
@@ -8,13 +9,21 @@ import { useLostCount, useTerritory, type Territory } from '../services/territor
 import { clearTerritory } from '../services/territorySync';
 import { RunStats } from '../components/RunStats';
 import TerritoryMap from '../components/map/TerritoryMap';
-import { CellCount, InlineConfirm, RetryError } from '../components/ui';
+import { CellCount, InlineConfirm, ListSkeleton, RetryError } from '../components/ui';
 import { territoryPitches } from '../services/format';
 import BadgeSection, { type BadgeActivity } from '../components/BadgeSection';
-import { getRunningRecords, type RunRecord } from '../services/api';
+import { cachedRunningRecords, getRunningRecords, type RunRecord } from '../services/api';
 import { readRecords, recordKey, type SavedRun } from '../services/runRecords';
 
 type PersonalStats = { total_distance_m: number; total_duration_s: number; run_count: number };
+// 마지막으로 받은 개인 통계. 프로필을 다시 열면 먼저 보여주고 새로 받습니다.
+let statsCache: { token: string; stats: PersonalStats } | null = null;
+
+function cachedActivityRecords(token: string | null, userId: string) {
+  const server = cachedRunningRecords(token);
+  if (!server) return null;
+  try { return { server, local: readRecords(recordKey(userId)) }; } catch { return null; }
+}
 
 function TerritorySection({ territory, account }: { territory: Territory; account: boolean }) {
   const cellCount = Object.keys(territory).length;
@@ -42,7 +51,7 @@ function dateKey(date: Date) {
 }
 
 function ProfileActivities({ userId, token }: { userId: string; token: string | null }) {
-  const [records, setRecords] = useState<{ server: RunRecord[]; local: SavedRun[] } | null>(null);
+  const [records, setRecords] = useState<{ server: RunRecord[]; local: SavedRun[] } | null>(() => cachedActivityRecords(token, userId));
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [profileTab, setProfileTab] = useState<'attendance' | 'badges'>('attendance');
@@ -53,9 +62,8 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
     let request = 0;
     function refresh() {
       const current = ++request;
-      setRecords(null);
       setError('');
-      if (!token) return;
+      if (!token) { setRecords(null); return; }
       let local: SavedRun[];
       try { local = readRecords(recordKey(userId)); }
       catch { setError('이 기기의 출석 기록을 읽지 못했어요. 기록은 지우지 않았어요.'); return; }
@@ -92,7 +100,7 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
   }, [activities]);
 
   if (error) return <RetryError message={error} onRetry={() => setAttempt(value => value + 1)} />;
-  if (!records) return <p className="wr-notice" role="status">러닝 출석과 배지를 불러오고 있어요…</p>;
+  if (!records) return <ListSkeleton label="러닝 출석과 배지를 불러오고 있어요" rows={2} />;
 
   const totalDistanceKm = activities.reduce((sum, activity) => sum + activity.distanceMeters, 0) / 1000;
   const firstRun = activities.reduce((first, activity) => Math.min(first, Date.parse(activity.startedAt)), Date.now());
@@ -111,7 +119,7 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
 
   return <section className="wr-profile-activity" aria-label="러닝 출석과 배지">
     <div className="wr-profile-stats" aria-label="전체 운동 요약">
-      <div><strong>{activities.length.toLocaleString('ko-KR')}</strong><span>총 운동 기록</span></div>
+      <div><strong>{activities.length.toLocaleString('ko-KR')}</strong><span>전체 러닝 기록</span></div>
       <div><strong>{averageRunsPerWeek.toFixed(1)}</strong><span>평균 러닝 회/주</span></div>
       <div><strong>Lv.{level}</strong><span>러닝 레벨</span></div>
     </div>
@@ -128,11 +136,11 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
       <header className="wr-attendance-header">
         <h2>러닝 출석</h2>
         <div>
-          <button type="button" aria-label="이전 달" onClick={() => setDisplayedMonth(new Date(year, month - 1, 1))}>‹</button>
+          <button type="button" aria-label="이전 달" onClick={() => setDisplayedMonth(new Date(year, month - 1, 1))}><ChevronLeft /></button>
           <strong>{year}년 {month + 1}월</strong>
           <button type="button" aria-label="다음 달"
             disabled={year === new Date().getFullYear() && month === new Date().getMonth()}
-            onClick={() => setDisplayedMonth(new Date(year, month + 1, 1))}>›</button>
+            onClick={() => setDisplayedMonth(new Date(year, month + 1, 1))}><ChevronRight /></button>
         </div>
       </header>
       <table className="wr-calendar">
@@ -163,7 +171,7 @@ export default function ProfileScreen() {
   const { user, token, logout, loading, error: authError, retry } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [stats, setStats] = useState<PersonalStats | null>(null);
+  const [stats, setStats] = useState<PersonalStats | null>(() => token && statsCache?.token === token ? statsCache.stats : null);
   const [statsError, setStatsError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -175,7 +183,7 @@ export default function ProfileScreen() {
     setProfile(null); setProfileError(''); setEditingProfile(false);
     if (!user) return;
     try { setProfile(loadProfile(user.id)); }
-    catch { setProfileError('이 브라우저의 프로필을 불러오지 못했어요.'); }
+    catch { setProfileError('이 기기의 프로필을 불러오지 못했어요.'); }
   }, [user?.id]);
 
   const territory = useTerritory();
@@ -186,11 +194,10 @@ export default function ProfileScreen() {
     let request = 0;
     function refresh() {
       const current = ++request;
-      setStats(null);
       setStatsError('');
-      if (!token) return;
+      if (!token) { setStats(null); return; }
       authRequest<PersonalStats>('/users/me/stats', {}, token)
-        .then(value => { if (active && request === current) setStats(value); })
+        .then(value => { statsCache = { token, stats: value }; if (active && request === current) setStats(value); })
         .catch(reason => { if (active && request === current) setStatsError(reason instanceof Error ? reason.message : '개인 통계를 불러오지 못했어요. 다시 시도해 주세요.'); });
     }
     refresh();
@@ -215,15 +222,15 @@ export default function ProfileScreen() {
       <button type="button" className="wr-primary-button" onClick={retry}>다시 시도</button>
     </section>;
     return <>
-      <div hidden={settingUpProfile} className="wr-page wr-profile wr-guest-territory"><TerritorySection territory={territory} account={false} /></div>
       <AuthScreen onSetupChange={setSettingUpProfile} />
+      <div hidden={settingUpProfile} className="wr-page wr-profile wr-guest-territory"><TerritorySection territory={territory} account={false} /></div>
     </>;
   }
   if (editingProfile) return <ProfileSetupScreen key={user.id} editing initial={profile ?? { ...emptyProfile, nickname: user.username }} error={profileError}
     onBack={() => { setEditingProfile(false); setProfileError(''); }}
     onSave={value => {
       try { saveProfile(user.id, value); setProfile(value); setProfileError(''); setEditingProfile(false); }
-      catch { setProfileError('프로필을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.'); }
+      catch { setProfileError('프로필을 저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); }
     }} />;
   const displayName = profile?.anonymous ? '익명의 러너' : profile?.nickname || user.username;
   const runs = stats?.run_count ?? 0;
@@ -236,22 +243,23 @@ export default function ProfileScreen() {
       <div className="wr-avatar" aria-hidden="true">{profile?.anonymous ? '?' : Array.from(displayName)[0]?.toUpperCase()}</div>
       <div>
         <h2>{displayName}</h2>
+        {displayName !== user.username && <p className="wr-muted">랭킹 이름 {user.username}</p>}
         <p className="wr-muted">{tagline}</p>
       </div>
     </div>
-    <button type="button" className="wr-secondary-button" onClick={() => setEditingProfile(true)} style={{ marginTop: 16 }}>프로필 설정</button>
+    <button type="button" className="wr-secondary-button" onClick={() => setEditingProfile(true)} style={{ marginTop: 16 }}>프로필 수정</button>
     {profileError && <p className="wr-error" role="alert">{profileError}</p>}
     {profile && !profile.hideSpecs && <dl className="wr-profile-specs">
       <div><dt>생년월일</dt><dd>{profile.birthday || '미입력'}</dd></div>
       <div><dt>키</dt><dd>{profile.height ? `${profile.height} cm` : '미입력'}</dd></div>
       <div><dt>몸무게</dt><dd>{profile.weight ? `${profile.weight} kg` : '미입력'}</dd></div>
     </dl>}
-    {profile && <p className="wr-muted">프로필은 이 브라우저에만 저장돼요. 랭킹에는 기존 계정 아이디가 표시돼요.</p>}
+    {profile && <p className="wr-muted">프로필은 이 기기에만 저장돼요. 다른 러너에게는 랭킹 이름이 보여요.</p>}
     <TerritorySection territory={territory} account />
     <section aria-labelledby="personal-stats-title">
       <h2 id="personal-stats-title" className="wr-section-title">나의 누적 러닝</h2>
       {statsError ? <RetryError message={statsError} onRetry={() => setAttempt(value => value + 1)} />
-        : stats === null ? <p className="wr-notice" role="status">개인 통계를 불러오고 있어요…</p>
+        : stats === null ? <ListSkeleton label="개인 통계를 불러오고 있어요" rows={1} />
         : stats.run_count > 0 ? <div className="wr-personal-stats">
           <p className="wr-description">계정에 저장한 GPS 러닝 {stats.run_count.toLocaleString('ko-KR')}회를 모두 더했어요.</p>
           <RunStats digits={1} record={{ distanceMeters: stats.total_distance_m, durationSeconds: stats.total_duration_s }} />

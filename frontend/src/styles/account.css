@@ -1,26 +1,29 @@
-.wr-account { padding: 24px 20px 40px; }
+/* 계정 · 폼 · 프로필 */
+.wr-account { padding: 16px 20px 48px; }
 .wr-main > .wr-account { padding: 0 0 28px; }
 .wr-form { margin-top: 28px; }
 .wr-form fieldset { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .wr-form label { margin-top: 12px; font-size: 14px; font-weight: 700; }
 .wr-form input, .wr-form textarea {
   width: 100%;
-  border: 1px solid var(--wr-field-border);
+  border: 1.5px solid var(--wr-field-border);
   border-radius: var(--wr-radius-control);
   background: var(--wr-surface);
   color: var(--wr-ink);
   font: inherit;
   font-size: 16px;
+  transition: border-color .15s;
 }
-.wr-form input { min-height: 52px; padding: 12px 14px; }
-.wr-form textarea { min-height: 96px; padding: 12px 14px; resize: none; }
-.wr-form :is(input, textarea)::placeholder { color: var(--wr-axis); }
+.wr-form input { min-height: 56px; padding: 14px 16px; }
+.wr-form textarea { min-height: 96px; padding: 14px 16px; resize: none; }
+.wr-form :is(input, textarea)::placeholder { color: var(--wr-muted); }
 .wr-form :is(input, textarea):disabled { background: var(--wr-sunk); color: var(--wr-muted); }
 .wr-form :is(input, textarea)[aria-invalid="true"] { border-color: var(--wr-danger); }
-.wr-form :is(input, textarea):focus-visible { border-color: var(--wr-green); outline: 3px solid var(--wr-focus); outline-offset: 2px; }
+.wr-form :is(input, textarea):focus-visible { border-color: var(--wr-ink); outline: 2px solid var(--wr-focus); outline-offset: 2px; }
 .wr-form small { color: var(--wr-muted); font-size: 13px; line-height: 1.55; }
 .wr-form .wr-field-error { color: var(--wr-danger); font-weight: 600; }
 .wr-form .wr-primary-button { margin-top: 16px; }
+.wr-form .wr-link-button { align-self: flex-start; margin-left: -4px; }
 .wr-guest-start { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
 .wr-guest-start small { color: var(--wr-muted); font-size: 13px; line-height: 1.55; text-align: center; }
 .wr-text-button {
@@ -31,79 +34,91 @@
   border: 0;
   border-radius: var(--wr-radius-control);
   background: transparent;
-  color: var(--wr-green);
+  color: var(--wr-ink);
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: .2em;
+  text-decoration-color: var(--wr-axis);
+  text-underline-offset: .25em;
 }
-.wr-text-button:active:not(:disabled) { background: var(--wr-tint); }
+.wr-text-button:active:not(:disabled) { background: var(--wr-sunk); }
 .wr-error, .wr-success { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--wr-radius-control); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.wr-error { background: var(--wr-danger-tint); color: var(--wr-danger); }
+.wr-error { border: 1px solid var(--wr-danger-line); background: var(--wr-danger-tint); color: var(--wr-danger); }
 .wr-error p { margin: 0; }
 .wr-error :is(p + button, .wr-secondary-button) { margin-top: 10px; }
-.wr-success { background: var(--wr-tint); color: var(--wr-green); font-weight: 600; }
-.wr-result .wr-success + .wr-primary-button { margin-top: 12px; }
+.wr-success { border: 1.5px solid var(--wr-ink); background: var(--wr-surface); color: var(--wr-ink); font-weight: 700; }
 
-.wr-profile-card { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
-.wr-profile-card h2 { margin: 0 0 4px; font-size: 21px; overflow-wrap: anywhere; }
+/* 프로필 머리 */
+.wr-profile-card { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 20px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
+.wr-profile-card h2 { margin: 0 0 2px; font-size: 21px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .wr-profile-card > div { min-width: 0; }
+.wr-profile-card .wr-muted { margin: 0; }
 .wr-avatar {
   display: grid;
   flex: none;
   place-items: center;
   width: 64px;
   height: 64px;
-  border-radius: 50%;
-  background: var(--wr-green);
-  color: #fff;
-  font-family: var(--wr-font-num);
-  font-size: 32px;
-  font-style: italic;
+  border-radius: var(--wr-radius);
+  background: var(--wr-ink);
+  color: var(--wr-surface);
+  font-size: 28px;
   font-weight: 800;
 }
-.wr-profile-map { height: 220px; margin-top: 16px; }
+.wr-profile-map { height: 232px; margin-top: 14px; border: 1px solid var(--wr-border); }
 .wr-personal-stats > .wr-muted { margin: 12px 0 0; }
-.wr-profile-card .wr-muted { margin: 0; }
 
 /* 출석·레벨·배지: 계정과 이 기기의 기록을 한 번씩 셉니다. */
-.wr-profile-activity { margin-top: 36px; }
-.wr-profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.wr-profile-stats > div { display: grid; gap: 4px; min-width: 0; text-align: center; }
-.wr-profile-stats strong { color: var(--wr-green); font-family: var(--wr-font-num); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.wr-profile-stats span { color: var(--wr-muted); font-size: 12px; }
+.wr-profile-activity { margin-top: 40px; }
+.wr-profile-activity > .wr-muted { margin: 10px 0 0; }
+.wr-profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
+.wr-profile-stats > div { display: grid; gap: 2px; min-width: 0; padding: 16px 6px; text-align: center; }
+.wr-profile-stats > div + div { border-left: 1px solid var(--wr-border); }
+.wr-profile-stats strong { font-family: var(--wr-font-num); font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.wr-profile-stats span { color: var(--wr-muted); font-size: 12px; font-weight: 600; }
+
+/* 출석 · 배지 전환: 고른 칸은 흰 면 */
 .wr-profile-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 20px; padding: 4px; border-radius: var(--wr-radius-control); background: var(--wr-sunk); }
-.wr-profile-tabs button { min-height: 48px; border: 0; border-radius: 8px; background: transparent; color: var(--wr-muted); font: inherit; font-weight: 700; }
-.wr-profile-tabs button.is-active { background: var(--wr-green); color: #fff; }
-.wr-attendance { margin-top: 20px; }
+.wr-profile-tabs button { min-height: 44px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--wr-muted); font: inherit; font-weight: 700; transition: background-color .15s, color .15s; }
+.wr-profile-tabs button.is-active { border-color: var(--wr-border); background: var(--wr-surface); color: var(--wr-ink); }
+
+.wr-attendance { margin-top: 12px; padding: 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
 .wr-attendance-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.wr-attendance-header h2 { margin: 0; font-size: 18px; white-space: nowrap; }
-.wr-attendance-header > div { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 14px; white-space: nowrap; }
-.wr-attendance-header button { width: 44px; height: 44px; border: 0; border-radius: var(--wr-radius-control); background: var(--wr-tint); color: var(--wr-green); font-size: 24px; line-height: 1; }
+.wr-attendance-header h2 { margin: 0; font-size: 17px; white-space: nowrap; }
+.wr-attendance-header > div { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wr-attendance-header button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius-control); background: var(--wr-surface); color: var(--wr-ink); font-size: 22px; line-height: 1; }
 .wr-attendance-header button:enabled:active { background: var(--wr-sunk); }
 .wr-calendar { width: calc(100% + 8px); margin: -4px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
-.wr-calendar th { padding: 4px 0; color: var(--wr-muted); font-size: 13px; font-weight: 500; text-align: center; }
+.wr-calendar th { padding: 4px 0; color: var(--wr-muted); font-size: 12px; font-weight: 600; text-align: center; }
 .wr-calendar abbr { text-decoration: none; }
 .wr-calendar td { padding: 0; }
-.wr-calendar-day { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border-radius: 6px; color: var(--wr-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.wr-calendar-day.level-0, .wr-calendar-legend .level-0 { background: var(--wr-sunk); }
-.wr-calendar-day.level-1, .wr-calendar-legend .level-1 { background: #b9ddc8; color: var(--wr-ink); }
-.wr-calendar-day.level-2, .wr-calendar-legend .level-2 { background: #63ad82; color: var(--wr-ink); }
-.wr-calendar-day.level-3, .wr-calendar-legend .level-3 { background: var(--wr-green); color: #fff; }
-.wr-calendar-legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; color: var(--wr-muted); font-size: 12px; }
+.wr-calendar-day { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border-radius: 8px; color: var(--wr-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* 달린 횟수는 먹색 농도로: 없음 → 1회 → 2회 → 3회 이상 */
+.wr-calendar-day.level-0, .wr-calendar-legend .level-0 { background: var(--wr-canvas); }
+.wr-calendar-day.level-1, .wr-calendar-legend .level-1 { background: var(--wr-heat-1); color: var(--wr-ink); }
+.wr-calendar-day.level-2, .wr-calendar-legend .level-2 { background: var(--wr-axis); color: var(--wr-ink); font-weight: 700; }
+.wr-calendar-day.level-3, .wr-calendar-legend .level-3 { background: var(--wr-ink); color: var(--wr-surface); font-weight: 700; }
+.wr-calendar-legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; color: var(--wr-muted); font-size: 12px; }
 .wr-calendar-legend span { display: inline-flex; align-items: center; gap: 4px; }
-.wr-calendar-legend i { width: 10px; height: 10px; border-radius: 3px; }
-.wr-badges { margin-top: 20px; }
-.wr-badges-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.wr-badges-header h2 { margin: 0; font-size: 18px; }
-.wr-badges-header p { margin: 4px 0 0; color: var(--wr-muted); font-size: 13px; }
-.wr-badges-header > span { color: var(--wr-green); font-size: 14px; font-weight: 700; }
-.wr-badge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.wr-badge-card { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 16px 8px; border-radius: var(--wr-radius); text-align: center; }
-.wr-badge-card.is-earned { background: var(--wr-tint); color: var(--wr-green); }
-.wr-badge-card.is-locked { background: var(--wr-sunk); color: var(--wr-muted); }
-.wr-badge-icon { display: grid; place-items: center; width: 28px; height: 28px; }
+.wr-calendar-legend i { width: 10px; height: 10px; border: 1px solid var(--wr-border); border-radius: 3px; }
+
+.wr-badges { margin-top: 12px; }
+.wr-badges-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.wr-badges-header h2 { margin: 0; font-size: 17px; }
+.wr-badges-header p { margin: 2px 0 0; color: var(--wr-muted); font-size: 13px; }
+.wr-badges-header > span { flex: none; color: var(--wr-ink); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wr-badge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.wr-badge-card { display: grid; justify-items: start; gap: 4px; min-width: 0; padding: 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
+.wr-badge-card.is-locked { background: var(--wr-canvas); color: var(--wr-muted); }
+.wr-badge-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 6px; padding: 9px; border-radius: var(--wr-radius-control); background: var(--wr-sunk); color: var(--wr-muted); }
+.wr-badge-card.is-earned .wr-badge-icon { background: var(--wr-ink); color: var(--wr-surface); }
 .wr-badge-card strong { font-size: 15px; }
 .wr-badge-earned-date, .wr-badge-card > span:not(.wr-badge-icon), .wr-badge-card small { font-size: 12px; }
-.wr-badge-earned-date { color: var(--wr-green); }
+.wr-badge-earned-date { color: var(--wr-ink); font-weight: 700; }
 .wr-profile-distance { margin: 20px 0 0; color: var(--wr-muted); font-size: 13px; text-align: center; }
-.wr-profile-distance strong { color: var(--wr-ink); }
+.wr-profile-distance strong { color: var(--wr-ink); font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) {
+  .wr-text-button:enabled:hover { text-decoration-color: currentColor; }
+  .wr-profile-tabs button:not(.is-active):hover { color: var(--wr-ink); }
+  .wr-attendance-header button:enabled:hover { border-color: var(--wr-ink); }
+}

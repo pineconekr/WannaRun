@@ -121,3 +121,19 @@ test('demo route player walks every leg in bounded steps and ends at the last wa
   for (let i = 1; i < points.length; i++) assert.ok(distanceBetween(points[i - 1], points[i]) <= 15.0001);
   assert.equal(next(), null);
 });
+
+test('a restored run is paused at the snapshot and does not count the time the app was closed', () => {
+  const run = new RunningSession('gps', started);
+  run.ingest(fix(0, 129));
+  run.ingest(fix(10, 129.0003));
+  const saved = JSON.parse(JSON.stringify(run.snapshot(started + 10_000)));
+  const restored = RunningSession.restore(saved)!;
+  assert.equal(restored.phase, 'paused');
+  assert.equal(restored.id, run.id);
+  assert.equal(restored.distance, run.distance);
+  // 앱이 10분 꺼져 있다가 다시 열려 이어 달림
+  restored.resume(started + 610_000);
+  restored.ingest(fix(615, 129.0006));
+  assert.equal(restored.finish(started + 620_000).durationSeconds, 20);
+  assert.equal(RunningSession.restore({ id: 'x' }), null);
+});

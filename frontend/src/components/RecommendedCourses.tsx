@@ -1,7 +1,10 @@
 import React from "react";
-import { MapContainer, Polyline, TileLayer, useMap } from "react-leaflet";
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Route } from "lucide-react";
+import { MapContainer, Polyline, useMap } from "react-leaflet";
 import { saveCustomDemoRoute, type DemoRoutePosition } from "../services/customDemoRoute";
 import { SUYEONG_A_ROUND_TRIP } from "../services/suyeongACourse";
+import { MapTiles } from "./map/MapTiles";
+import { RouteEnds } from "./map/CourseMarker";
 import "./RecommendedCourses.css";
 
 function FitPreview({ route }: { route: DemoRoutePosition[] }) {
@@ -19,15 +22,12 @@ export default function RecommendedCourses({ onStart }: { onStart: () => void })
   if (!isOpen) {
     return (
       <button className="wr-course-link" type="button" onClick={() => setIsOpen(true)}>
-        <span className="wr-course-link-wordmark" aria-hidden="true">
-          <span>FIND YOUR</span>
-          <strong>ROUTE</strong>
-        </span>
+        <span className="wr-course-link-mark" aria-hidden="true"><Route /></span>
         <span className="wr-course-link-copy">
-          <small>RUN BUSAN</small>
-          <strong>러닝 코스 추천</strong>
+          <strong>부산 러닝 코스</strong>
+          <span>수영강 A 코스 · 4km</span>
         </span>
-        <span className="wr-course-link-arrow" aria-hidden="true">›</span>
+        <ChevronRight className="wr-course-link-arrow" aria-hidden="true" />
       </button>
     );
   }
@@ -35,34 +35,34 @@ export default function RecommendedCourses({ onStart }: { onStart: () => void })
   return (
     <section className="wr-course-page" aria-labelledby="wr-recommended-course-title">
       <button className="wr-course-back" type="button" onClick={() => setIsOpen(false)}>
-        ‹ 러닝 코스 추천
+        <ChevronLeft className="wr-icon-inline" /> 닫기
       </button>
       <div className="wr-recommended-course">
       <div className="wr-recommended-course-heading">
         <div>
-          <p>RUN BUSAN</p>
-          <h2 id="wr-recommended-course-title">러닝 코스 추천</h2>
-          <span>지정한 경로를 그대로 사용해요</span>
+          <h2 id="wr-recommended-course-title">부산 러닝 코스</h2>
+          <span>달려라 부산 러닝크루가 소개한 코스예요</span>
         </div>
         <span className="wr-course-tag">A · 4km</span>
       </div>
 
-      <div className="wr-recommended-course-map" aria-label="저장된 수영강 A코스 경로 미리보기">
-          <MapContainer
-            center={roundTripRoute[0]}
-            zoom={15}
-            scrollWheelZoom={false}
-            dragging={false}
-            doubleClickZoom={false}
-            touchZoom={false}
-            zoomControl={false}
-            attributionControl={false}
-            style={{ width: "100%", height: "100%" }}
-          >
-            <FitPreview route={roundTripRoute} />
-            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            <Polyline positions={roundTripRoute} pathOptions={{ color: "#3d2188", weight: 5, opacity: 0.95 }} />
-          </MapContainer>
+      <div className="wr-recommended-course-map" role="group" aria-label="저장된 수영강 A코스 경로 미리보기">
+        <MapContainer
+          center={roundTripRoute[0]}
+          zoom={15}
+          scrollWheelZoom={false}
+          dragging={false}
+          doubleClickZoom={false}
+          touchZoom={false}
+          zoomControl={false}
+          attributionControl={false}
+          style={{ width: "100%", height: "100%" }}
+        >
+          <FitPreview route={roundTripRoute} />
+          <MapTiles />
+          <Polyline positions={roundTripRoute} className="wr-route" interactive={false} />
+          <RouteEnds route={roundTripRoute} />
+        </MapContainer>
       </div>
 
       <div className="wr-recommended-course-footer">
@@ -72,11 +72,11 @@ export default function RecommendedCourses({ onStart }: { onStart: () => void })
         </div>
         <button type="button" onClick={() => { saveCustomDemoRoute(roundTripRoute); onStart(); }}>
           이 경로로 러닝하기
-          <span aria-hidden="true">→</span>
+          <ArrowRight className="wr-icon-inline" />
         </button>
       </div>
       <a href="https://runbusancrew.com/course.html" target="_blank" rel="noreferrer">
-        코스 정보 출처: 달려라 부산 러닝크루 ↗
+        러닝크루의 코스 소개 보기 <ArrowUpRight className="wr-icon-inline" />
       </a>
       </div>
     </section>

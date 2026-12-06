@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import MapScreen, { type RunResult } from './MapScreen';
 import { useAuth } from '../components/AuthProvider';
-import { pace, readRecords, recordKey, saveRecord } from '../services/runRecords';
+import { pace, readPendingResult, readRecords, recordKey, saveRecord, storePendingResult } from '../services/runRecords';
 import { getRunningRecords, saveRunningRecord, updateRunningRecord, type RunRecord } from '../services/api';
 import { ApiError, authRequest } from '../services/auth';
 import type { Claim } from '../services/territory';
@@ -11,7 +11,7 @@ import { HAPTIC, buzz } from '../services/haptics';
 import { RunStats } from '../components/RunStats';
 import { SpeedChart, thinSamples } from '../components/SpeedChart';
 import TerritoryMap from '../components/map/TerritoryMap';
-import { CellCount, InlineConfirm } from '../components/ui';
+import { CellCount } from '../components/ui';
 import { useCountUp } from '../hooks/useCountUp';
 import type { RunStatus } from './HomeTab';
 
@@ -54,6 +54,19 @@ function rankImpact(board: WeekBoard, userId: string, meters: number): RankImpac
 }
 
 type PastRun = { distance: number; duration: number };
+type Pending = { result: RunResult; claim: Claim; title: string; note: string };
+// 버린 결과를 되돌릴 수 있는 시간.
+const UNDO_MS = 8000;
+
+/** 앱이 닫히기 전에 저장하지 못한 결과. 모양이 맞지 않으면 버립니다. */
+function restorePending(): Pending | null {
+  const value = readPendingResult() as Partial<Pending> | null;
+  if (value?.result && typeof value.result.id === 'string' && value.claim && Array.isArray(value.claim.added)) {
+    return { result: value.result, claim: value.claim, title: String(value.title ?? ''), note: String(value.note ?? '') };
+  }
+  if (value) storePendingResult(null);
+  return null;
+}
 
 function personalBest(run: RunResult, past: PastRun[]): string | null {
   if (past.length === 0) return '첫 GPS 러닝이에요';
@@ -70,16 +83,17 @@ function personalBest(run: RunResult, past: PastRun[]): string | null {
 
 export default function RunScreen({ onHistory, startRequest, onStatusChange, visible, onLiveClaim }: Props) {
   const { user, token } = useAuth();
-  const [result, setResult] = useState<RunResult | null>(null);
-  const [claim, setClaim] = useState<Claim | null>(null);
-  const [title, setTitle] = useState('');
-  const [note, setNote] = useState('');
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [restored] = useState(restorePending);
+  const [result, setResult] = useState<RunResult | null>(restored?.result ?? null);
+  const [claim, setClaim] = useState<Claim | null>(restored?.claim ?? null);
+  const [title, setTitle] = useState(restored?.title ?? '');
+  const [note, setNote] = useState(restored?.note ?? '');
+  const [noteOpen, setNoteOpen] = useState(Boolean(restored?.note));
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [localCopy, setLocalCopy] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [discarded, setDiscarded] = useState<Pending | null>(null);
   const [session, setSession] = useState(0);
   const [mapActive, setMapActive] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
@@ -104,6 +118,11 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   useEffect(() => {
     onStatusChange(pending ? 'result' : result ? 'ready' : mapActive ? 'active' : 'ready');
   }, [pending, result, mapActive, onStatusChange]);
+
+  // 저장하기 전 결과는 기기에 남겨, 앱이 닫혀도 다시 열면 그대로 이어 저장할 수 있게 합니다.
+  useEffect(() => {
+    storePendingResult(pending && result && claim ? { result, claim, title, note } : null);
+  }, [pending, result, claim, title, note]);
 
   useEffect(() => {
     if (!pending) return;
@@ -138,9 +157,32 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   function reset() {
     savingRun.current = null;
     setResult(null); setClaim(null); setSaved(false); setSaving(false); setError(''); setLocalCopy(false);
-    setConfirmDiscard(false); setTitle(''); setNote(''); setNoteOpen(false); setMapReady(false);
+    setDiscarded(null); setTitle(''); setNote(''); setNoteOpen(false); setMapReady(false);
     setImpact(null); setBest(null); setSession(value => value + 1);
   }
+
+  /** 묻지 않고 바로 닫고, 잠깐 동안 되돌릴 수 있게 둡니다. */
+  function discard() {
+    if (!result || !claim) return;
+    const copy = { result, claim, title, note };
+    reset();
+    setDiscarded(copy);
+  }
+
+  function undoDiscard() {
+    if (!discarded) return;
+    setResult(discarded.result); setClaim(discarded.claim); setTitle(discarded.title); setNote(discarded.note);
+    setNoteOpen(Boolean(discarded.note)); setSaved(false); setDiscarded(null);
+  }
+
+  // 새 러닝이 시작되면 이전 결과는 되돌릴 수 없습니다(달리는 중 기록을 가리지 않게).
+  useEffect(() => { if (mapActive) setDiscarded(null); }, [mapActive]);
+
+  useEffect(() => {
+    if (!discarded) return;
+    const timer = window.setTimeout(() => setDiscarded(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [discarded]);
 
   async function save() {
     if (!result || savingRun.current !== null) return;
@@ -159,6 +201,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
           }, token);
         } catch (reason) {
           if (reason instanceof ApiError && reason.status === 422) throw new Error('기록이 너무 길어 계정에 올리지 못했어요. 이 기기에 저장할 수 있어요.');
+          if (reason instanceof ApiError && reason.status === 409) throw new Error('이 기록은 다른 계정에 이미 올라가 있어 올리지 못했어요. 이 기기에 저장할 수 있어요.');
           throw reason;
         }
         if (stored.title !== metadata.title || stored.note !== metadata.note) {
@@ -221,10 +264,18 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
 
   return <section className="wr-run-page" aria-labelledby="run-title">
     <h1 id="run-title">{result ? '러닝 결과' : '러닝'}</h1>
+    {discarded && !result && <div className="wr-notice wr-undo" role="status">
+      <p>저장하지 않은 결과를 닫았어요.{discarded.claim.added.length > 0 ? ` 차지한 영토 ${discarded.claim.added.length.toLocaleString('ko-KR')}칸은 그대로 남아요.` : ''}</p>
+      <button type="button" className="wr-secondary-button" onClick={undoDiscard}>결과 되돌리기</button>
+    </div>}
     <div hidden={Boolean(result)} className="wr-running-map">
       <MapScreen key={session} autoStart={autoStart} onAutoStarted={() => setAutoStart(false)} onActiveChange={setMapActive}
         visible={visible && !result} onLiveClaim={onLiveClaim}
-        onFinish={(value, nextClaim) => { setResult(value); setClaim(nextClaim); setSaved(false); setTitle(defaultTitle(value)); }} />
+        onFinish={(value, nextClaim) => {
+          // 계기판이 기록을 지우기 전에 결과를 먼저 기기에 남깁니다.
+          if (nextClaim) storePendingResult({ result: value, claim: nextClaim, title: defaultTitle(value), note: '' });
+          setResult(value); setClaim(nextClaim); setSaved(false); setTitle(defaultTitle(value));
+        }} />
     </div>
     {result && !claim && <div className="wr-result">
       <div className="wr-claim-copy">
@@ -270,10 +321,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
       </>}
       {saved
         ? <button type="button" className="wr-secondary-button" onClick={() => { reset(); setAutoStart(true); }}>새 러닝 시작</button>
-        : <button type="button" className="wr-secondary-button" disabled={saving} onClick={() => setConfirmDiscard(true)}>저장하지 않고 닫기</button>}
-      {confirmDiscard && <InlineConfirm tone="danger" cancelLabel="계속 작성" confirmLabel="결과 버리기"
-        message={`저장하지 않은 결과를 버릴까요?${added > 0 ? ` 차지한 영토 ${added.toLocaleString('ko-KR')}칸은 그대로 남아요.` : ''}`}
-        onCancel={() => setConfirmDiscard(false)} onConfirm={reset} />}
+        : <button type="button" className="wr-secondary-button" disabled={saving} onClick={discard}>저장하지 않고 닫기</button>}
     </div>}
   </section>;
 }

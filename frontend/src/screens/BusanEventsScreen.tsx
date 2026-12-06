@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowUpRight, ChevronLeft } from 'lucide-react';
 import { daysUntilEvent, eventDate, getUpcomingBusanEvents } from '../services/busanEvents';
 
 function formatDate(date: Date) {
@@ -7,12 +8,12 @@ function formatDate(date: Date) {
   }).format(date);
 }
 
-export default function BusanEventsScreen() {
+export default function BusanEventsScreen({ onBack }: { onBack: () => void }) {
   const events = getUpcomingBusanEvents();
 
   return (
     <section className="wr-events" aria-labelledby="busan-events-title">
-      <p className="wr-eyebrow">BUSAN RUNNING EVENTS</p>
+      <button type="button" className="wr-link-button wr-back-button" onClick={onBack}><ChevronLeft className="wr-icon-inline" aria-hidden="true" />홈</button>
       <h1 id="busan-events-title">부산 러닝 대회 일정</h1>
       <p className="wr-description">다가오는 대회와 날짜, 장소, 종목을 확인해 보세요.</p>
 
@@ -35,7 +36,7 @@ export default function BusanEventsScreen() {
                   <span>{event.registration}</span>
                 </div>
                 <a href={event.sourceUrl} target="_blank" rel="noreferrer">
-                  KorMarathon에서 상세 정보 보기 <span aria-hidden="true">↗</span>
+                  KorMarathon에서 상세 정보 보기 <ArrowUpRight className="wr-icon-inline" />
                 </a>
               </li>
             );
@@ -45,7 +46,7 @@ export default function BusanEventsScreen() {
 
       <p className="wr-events-source">
         일정은 KorMarathon 공개 정보 기준으로 정리했어요. 변경될 수 있으니 참가 전 상세 페이지에서 확인해 주세요.
-        {' '}<a href="https://www.kormarathon.com/ko/marathons/regions/busan/2026" target="_blank" rel="noreferrer">부산 전체 일정 보기 ↗</a>
+        {' '}<a href="https://www.kormarathon.com/ko/marathons/regions/busan/2026" target="_blank" rel="noreferrer">부산 전체 일정 보기 <ArrowUpRight className="wr-icon-inline" /></a>
       </p>
     </section>
   );

@@ -1,18 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { getRunningRecords, saveRunningRecord, type RunRecord } from '../services/api';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { cachedRunningRecords, deleteRunningRecord, getRunningRecords, saveRunningRecord, updateRunningRecord, type RunRecord } from '../services/api';
 import { useAuth } from '../components/AuthProvider';
 import { RunStats } from '../components/RunStats';
 import { SpeedChart } from '../components/SpeedChart';
 import TerritoryMap from '../components/map/TerritoryMap';
-import { RetryError } from '../components/ui';
-import { pace, readRecords, recordKey, removeRecords, type SavedRun } from '../services/runRecords';
+import { InlineConfirm, ListSkeleton, RetryError } from '../components/ui';
+import { pace, readRecords, recordKey, removeRecords, saveRecord, type SavedRun } from '../services/runRecords';
+import { ApiError } from '../services/auth';
 import { cellsAlong, type Position } from '../services/territory';
 import type { SpeedSample } from '../services/tracking';
 import { formatKm, formatRunDate } from '../services/format';
 
 type Source = 'gps' | 'demo' | 'legacy';
 type Item = {
-  key: string; source: Source; title: string; startedAt: string; endedAt: string;
+  key: string; id: string; source: Source; title: string; startedAt: string; endedAt: string;
   distanceMeters: number; durationSeconds: number; path: Position[]; samples: SpeedSample[]; note: string;
   deviceOnly: boolean; unlisted: boolean;
 };
@@ -20,20 +21,70 @@ const sourceLabels: Record<Source, string> = { gps: 'GPS', demo: '데모', legac
 
 function fromServer(run: RunRecord): Item {
   return {
-    key: `s-${run.id}`, source: run.source ?? 'legacy', title: run.title || '오늘의 러닝', startedAt: run.started_at, endedAt: run.ended_at,
+    key: `s-${run.id}`, id: run.id, source: run.source ?? 'legacy', title: run.title || '오늘의 러닝', startedAt: run.started_at, endedAt: run.ended_at,
     distanceMeters: run.distance_m, durationSeconds: run.duration_s, path: run.path ?? [], samples: run.speed_samples ?? [], note: run.note,
     deviceOnly: false, unlisted: false,
   };
 }
 function fromDevice(record: SavedRun): Item {
   return {
-    key: `d-${record.id}`, source: record.source, title: record.title, startedAt: record.startedAt, endedAt: record.endedAt,
+    key: `d-${record.id}`, id: record.id, source: record.source, title: record.title, startedAt: record.startedAt, endedAt: record.endedAt,
     distanceMeters: record.distanceMeters, durationSeconds: record.durationSeconds, path: record.path, samples: record.speedSamples ?? [], note: record.note,
     deviceOnly: true, unlisted: Boolean(record.serverId),
   };
 }
 
-function RecordBody({ item }: { item: Item }) {
+type Meta = { title: string; note: string };
+type Actions = { onSave: (meta: Meta) => Promise<void>; onDelete: () => Promise<void> };
+
+/** 저장한 러닝의 이름·메모 고치기. 경로와 거리는 바꾸지 않습니다. */
+function RecordEdit({ item, onSave, onDelete }: { item: Item } & Actions) {
+  const id = useId();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(item.title);
+  const [note, setNote] = useState(item.note);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  if (confirmDelete) return <>
+    <InlineConfirm tone="danger" cancelLabel="취소" confirmLabel={busy ? '삭제 중…' : '기록 삭제'}
+      message={`‘${item.title}’ 기록을 삭제할까요? 되돌릴 수 없어요. 이 러닝으로 차지한 영토는 그대로 남아요.`}
+      onCancel={() => { setConfirmDelete(false); setError(''); }}
+      onConfirm={async () => {
+        if (busy) return;
+        setBusy(true); setError('');
+        try { await onDelete(); }
+        catch (reason) { setError(reason instanceof Error ? reason.message : '삭제하지 못했어요. 다시 시도해 주세요.'); setBusy(false); }
+      }} />
+    {error && <p className="wr-error" role="alert">{error}</p>}
+  </>;
+  if (!editing) return <div className="wr-actions">
+    <button type="button" className="wr-link-button" onClick={() => { setTitle(item.title); setNote(item.note); setEditing(true); }}>이름·메모 고치기</button>
+    <button type="button" className="wr-link-button wr-link-danger" onClick={() => setConfirmDelete(true)}>기록 삭제</button>
+  </div>;
+  return <form className="wr-form wr-record-edit" onSubmit={async event => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await onSave({ title: title.trim() || item.title, note: note.trim() }); setEditing(false); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : '고치지 못했어요. 다시 시도해 주세요.'); }
+    finally { setBusy(false); }
+  }}>
+    <fieldset disabled={busy}>
+      <label htmlFor={`${id}-title`}>러닝 이름</label>
+      <input id={`${id}-title`} value={title} maxLength={120} onChange={event => setTitle(event.target.value)} />
+      <label htmlFor={`${id}-note`}>메모 (선택)</label>
+      <textarea id={`${id}-note`} value={note} maxLength={2000} rows={3} onChange={event => setNote(event.target.value)} />
+      {error && <p className="wr-error" role="alert">{error}</p>}
+      <div className="wr-actions">
+        <button type="button" className="wr-secondary-button" onClick={() => { setEditing(false); setError(''); }}>취소</button>
+        <button type="submit" className="wr-primary-button">{busy ? '저장 중…' : '고친 내용 저장'}</button>
+      </div>
+    </fieldset>
+  </form>;
+}
+
+function RecordBody({ item, ...actions }: { item: Item } & Actions) {
   const cells = useMemo(() => item.path.length ? cellsAlong([item.path]) : null, [item.path]);
   const cellCount = cells ? Object.keys(cells).length : 0;
   return <div className="wr-record-body">
@@ -44,6 +95,7 @@ function RecordBody({ item }: { item: Item }) {
     <RunStats record={item} />
     <SpeedChart samples={item.samples} />
     {item.note && <p className="wr-record-note">{item.note}</p>}
+    <RecordEdit item={item} {...actions} />
     <p className="wr-muted">종료 {formatRunDate(item.endedAt)}</p>
     {item.unlisted && <p className="wr-muted">계정에 저장했던 기록이지만 지금 계정 목록에 없어 이 기기 기록으로 보여줘요.</p>}
     {item.source === 'legacy' && <p className="wr-muted">GPS 기록인지 확인할 수 없는 이전 기록이라 랭킹과 통계에서 빠져요.</p>}
@@ -51,7 +103,7 @@ function RecordBody({ item }: { item: Item }) {
   </div>;
 }
 
-function RecordCard({ item }: { item: Item }) {
+function RecordCard({ item, ...actions }: { item: Item } & Actions) {
   const [open, setOpen] = useState(false);
   return <details className="wr-record-card" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>
@@ -65,13 +117,13 @@ function RecordCard({ item }: { item: Item }) {
       </span>
       <span className="wr-record-distance">{formatKm(item.distanceMeters, 2)}<small>km</small></span>
     </summary>
-    {open && <RecordBody item={item} />}
+    {open && <RecordBody item={item} {...actions} />}
   </details>;
 }
 
 export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
   const { user, token } = useAuth();
-  const [serverRuns, setServerRuns] = useState<RunRecord[] | null>(null);
+  const [serverRuns, setServerRuns] = useState<RunRecord[] | null>(() => cachedRunningRecords(token));
   const [serverError, setServerError] = useState('');
   const [serverAttempt, setServerAttempt] = useState(0);
   const [records, setRecords] = useState<SavedRun[]>([]);
@@ -79,15 +131,16 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | Source>('all');
   const [attempt, setAttempt] = useState(0);
-  const [moving, setMoving] = useState<{ done: number; total: number } | null>(null);
-  const [moveError, setMoveError] = useState('');
+  const [moving, setMoving] = useState<{ from: 'guest' | 'device'; done: number; total: number } | null>(null);
+  const [moveError, setMoveError] = useState<{ from: 'guest' | 'device'; message: string } | null>(null);
 
   useEffect(() => {
     let active = true;
     let request = 0;
     function refresh() {
       const current = ++request;
-      setServerRuns(null);
+      // 새로 받는 동안에도 지난 목록을 그대로 둡니다. 계정이 바뀌었으면 그 계정의 것만 보여줍니다.
+      setServerRuns(cachedRunningRecords(token));
       setServerError('');
       if (!token) return;
       getRunningRecords(token)
@@ -123,13 +176,36 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
   const shown = items.filter(item => activeFilter === 'all' || item.source === activeFilter);
   const gpsMeters = items.reduce((sum, item) => sum + (item.source === 'gps' ? item.distanceMeters : 0), 0);
   const loading = Boolean(token) && serverRuns === null && !serverError;
+  // 로그인한 채로 이 기기에만 저장한 기록(오프라인 등). 계정에 올리면 랭킹에 들어갑니다.
+  const devicePending = serverRuns ? records.filter(record => !record.serverId && !serverIds.has(record.id)) : [];
 
-  async function moveGuestRecords() {
+  async function rename(item: Item, meta: Meta) {
+    if (item.deviceOnly) {
+      const record = records.find(value => value.id === item.id);
+      if (record) saveRecord(recordKey(user?.id), { ...record, ...meta });
+      return;
+    }
+    if (!token) throw new Error('로그인하면 고칠 수 있어요.');
+    await updateRunningRecord(item.id, meta, token);
+    window.dispatchEvent(new Event('wannarun:records'));
+  }
+
+  async function remove(item: Item) {
+    if (item.deviceOnly) { removeRecords(recordKey(user?.id), [item.id]); return; }
+    if (!token) throw new Error('로그인하면 삭제할 수 있어요.');
+    await deleteRunningRecord(item.id, token);
+    // 같은 러닝의 기기 사본이 '이 기기 기록'으로 되살아나지 않게 함께 지웁니다.
+    const copies = records.filter(record => (record.serverId ?? record.id) === item.id).map(record => record.id);
+    if (copies.length) removeRecords(recordKey(user?.id), copies);
+    else window.dispatchEvent(new Event('wannarun:records'));
+  }
+
+  async function moveRecords(from: 'guest' | 'device') {
     if (!token || moving) return;
-    const pending = guestRecords;
+    const pending = from === 'guest' ? guestRecords : devicePending;
     const movedIds: string[] = [];
-    setMoveError('');
-    setMoving({ done: 0, total: pending.length });
+    setMoveError(null);
+    setMoving({ from, done: 0, total: pending.length });
     for (const record of pending) {
       try {
         if (!serverIds.has(record.serverId ?? record.id)) {
@@ -140,14 +216,16 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
           }, token);
         }
         movedIds.push(record.id);
-        setMoving({ done: movedIds.length, total: pending.length });
+        setMoving({ from, done: movedIds.length, total: pending.length });
       } catch (reason) {
-        setMoveError(`${pending.length - movedIds.length}개를 옮기지 못했어요. ${reason instanceof Error ? reason.message : ''}`.trim());
+        const why = reason instanceof ApiError && reason.status === 409 ? '다른 계정에 이미 올라간 기록이에요.'
+          : reason instanceof Error ? reason.message : '';
+        setMoveError({ from, message: `${pending.length - movedIds.length}개를 옮기지 못했어요. ${why}`.trim() });
         break;
       }
     }
     setMoving(null);
-    if (movedIds.length) removeRecords(recordKey(), movedIds);
+    if (movedIds.length) removeRecords(from === 'guest' ? recordKey() : recordKey(user?.id), movedIds);
   }
 
   return <section className="wr-history wr-page" aria-labelledby="history-title">
@@ -157,9 +235,17 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
 
     {user && guestRecords.length > 0 && <div className="wr-notice wr-migrate" role="status">
       <p>로그인 전에 저장한 기록 {guestRecords.length.toLocaleString('ko-KR')}개</p>
-      {moveError && <p className="wr-error" role="alert">{moveError}</p>}
-      <button type="button" className="wr-primary-button" disabled={Boolean(moving)} onClick={() => void moveGuestRecords()}>
-        {moving ? `옮기는 중… ${moving.done}/${moving.total}` : moveError ? '다시 옮기기' : '계정으로 옮기기'}
+      {moveError?.from === 'guest' && <p className="wr-error" role="alert">{moveError.message}</p>}
+      <button type="button" className="wr-primary-button" disabled={Boolean(moving)} onClick={() => void moveRecords('guest')}>
+        {moving?.from === 'guest' ? `옮기는 중… ${moving.done}/${moving.total}` : moveError?.from === 'guest' ? '다시 옮기기' : '계정으로 옮기기'}
+      </button>
+    </div>}
+
+    {user && devicePending.length > 0 && <div className="wr-notice wr-migrate" role="status">
+      <p>이 기기에만 저장한 기록 {devicePending.length.toLocaleString('ko-KR')}개 · 계정에 올리면 랭킹에 들어가요</p>
+      {moveError?.from === 'device' && <p className="wr-error" role="alert">{moveError.message}</p>}
+      <button type="button" className="wr-primary-button" disabled={Boolean(moving)} onClick={() => void moveRecords('device')}>
+        {moving?.from === 'device' ? `올리는 중… ${moving.done}/${moving.total}` : moveError?.from === 'device' ? '다시 올리기' : '계정에 올리기'}
       </button>
     </div>}
 
@@ -170,11 +256,11 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
 
     {serverError && <RetryError message={serverError} onRetry={() => setServerAttempt(value => value + 1)} />}
     {error && <RetryError message={error} onRetry={() => setAttempt(value => value + 1)} />}
-    {loading && <p className="wr-notice" role="status">기록을 불러오고 있어요…</p>}
+    {loading && <ListSkeleton label="기록을 불러오고 있어요" rows={4} />}
     {!loading && !serverError && !error && items.length === 0 && <div className="wr-empty" role="status">
       <p className="wr-description">아직 기록이 없어요. 첫 러닝을 마치면 경로·페이스·차지한 칸이 여기에 남아요.</p>
       {onStart && <button type="button" className="wr-primary-button" onClick={onStart}>GPS 러닝 시작</button>}
     </div>}
-    {shown.map(item => <RecordCard key={item.key} item={item} />)}
+    {shown.map(item => <RecordCard key={item.key} item={item} onSave={meta => rename(item, meta)} onDelete={() => remove(item)} />)}
   </section>;
 }

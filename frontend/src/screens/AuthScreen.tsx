@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../components/AuthProvider';
 import ProfileSetupScreen from './ProfileSetupScreen';
 import { saveProfile, type RunnerProfile } from '../services/profile';
-import { authRequest, type User } from '../services/auth';
+import { ApiError, authRequest, type User } from '../services/auth';
 import { TerritoryRules } from '../components/ui';
 
 type FieldErrors = { username?: string; password?: string; confirm?: string };
@@ -42,37 +42,45 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
     setFieldErrors(errors);
     const firstInvalid = (['username', 'password', 'confirm'] as const).find(field => errors[field]);
     if (firstInvalid) { document.getElementById(`auth-${firstInvalid}`)?.focus(); return; }
-    if (signup) { setProfileStep(true); return; }
     setBusy(true);
+    if (signup) {
+      // 계정을 먼저 만들어, 이미 쓰는 아이디는 프로필을 다 채우기 전에 알려 줍니다.
+      try {
+        const account = await authRequest<User>('/auth/signup', { method: 'POST', body: JSON.stringify({ username: name, password }) });
+        setCreatedId(account.id);
+        setProfileStep(true);
+      } catch (reason) {
+        if (reason instanceof ApiError && reason.status === 409) {
+          setFieldErrors({ username: reason.message });
+          document.getElementById('auth-username')?.focus();
+        } else setError(reason instanceof Error ? reason.message : '가입하지 못했어요. 다시 시도해 주세요.');
+      } finally { setBusy(false); }
+      return;
+    }
     try { await login(name, password); }
     catch (reason) { setError(reason instanceof Error ? reason.message : '다시 시도해 주세요.'); }
     finally { setBusy(false); }
   }
 
-  async function completeSignup(profile: RunnerProfile) {
-    if (busy) return;
-    setDraft(profile); setBusy(true); setError('');
+  /** 계정은 이미 만들어졌습니다. 프로필(건너뛰면 null)을 이 기기에 남기고 로그인합니다. */
+  async function completeSignup(profile: RunnerProfile | null) {
+    if (busy || !createdId) return;
+    if (profile) setDraft(profile);
+    setBusy(true); setError('');
     try {
-      let id = createdId;
-      if (!id) {
-        const account = await authRequest<User>('/auth/signup', { method: 'POST', body: JSON.stringify({ username: username.trim(), password }) });
-        id = account.id; setCreatedId(id);
+      if (profile) {
+        try { saveProfile(createdId, profile); }
+        catch { setError('계정은 만들어졌지만 이 기기에 프로필을 저장하지 못했어요. 저장 공간을 확인한 뒤 다시 눌러 주세요.'); return; }
       }
-      try { saveProfile(id, profile); }
-      catch { setError('계정은 생성됐지만 이 브라우저에 프로필을 저장하지 못했어요. 저장 공간을 확인한 뒤 다시 눌러 주세요. 계정을 다시 생성하지는 않아요.'); return; }
       try { await login(username.trim(), password); }
       catch {
         setProfileStep(false); setMode('login'); setPassword(''); setConfirm(''); setCreatedId(null);
-        setMessage('가입과 이 브라우저의 프로필 저장이 완료됐어요. 가입한 계정으로 로그인해 주세요.');
+        setMessage('가입이 끝났어요. 가입한 아이디로 로그인해 주세요.');
       }
-    } catch (reason) { setError(reason instanceof Error ? reason.message : '가입하지 못했어요. 다시 시도해 주세요.'); }
-    finally { setBusy(false); }
+    } finally { setBusy(false); }
   }
   if (profileStep) return <ProfileSetupScreen initial={draft} busy={busy} error={error}
-    onSave={value => void completeSignup(value)} onBack={value => {
-      setDraft(value); setProfileStep(false); setError('');
-      if (createdId) { setMode('login'); setCreatedId(null); setPassword(''); setConfirm(''); setMessage('계정은 이미 생성됐어요. 로그인 후 프로필 설정에서 정보를 입력할 수 있어요.'); }
-    }} />;
+    onSave={value => void completeSignup(value)} onSkip={() => void completeSignup(null)} />;
 
   const describedBy = (...ids: (string | false)[]) => ids.filter(Boolean).join(' ') || undefined;
   const title = signup ? '함께 달려볼까요?' : onGuest ? '달린 길이 내 땅이 돼요' : '로그인하고 랭킹에 올라가요';
@@ -116,7 +124,7 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
         {error && <p className="wr-error" role="alert">{error}</p>}
         {message && <p className="wr-success" role="status">{message}</p>}
         <button className="wr-primary-button" type="submit">
-          {busy ? (signup ? '계정 만드는 중…' : '로그인 중…') : signup ? '다음 · 프로필 설정' : '로그인'}
+          {busy ? (signup ? '계정 만드는 중…' : '로그인 중…') : signup ? '계정 만들기' : '로그인'}
         </button>
       </fieldset>
     </form>

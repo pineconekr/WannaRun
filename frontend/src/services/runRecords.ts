@@ -24,6 +24,22 @@ export function readRecords(key: string): SavedRun[] {
     speedSamples: Array.isArray(value.speedSamples) ? value.speedSamples : [],
   }));
 }
+// 달리는 중인 러닝과 아직 저장하지 않은 결과. 앱이 닫혀도 다시 열면 이어서 보여줍니다.
+const ACTIVE_RUN_KEY = 'wannarun.activeRun.v1';
+const PENDING_RESULT_KEY = 'wannarun.pendingResult.v1';
+function readJson(key: string): unknown {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
+}
+function writeJson(key: string, value: unknown) {
+  // shortcut: 저장 공간이 꽉 차면 조용히 건너뜁니다. 그때도 화면의 러닝은 그대로라 잃는 것은 앱이 닫힐 때의 복구뿐입니다.
+  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* 위 참고 */ }
+}
+export const readActiveRun = () => readJson(ACTIVE_RUN_KEY);
+export const storeActiveRun = (value: unknown) => writeJson(ACTIVE_RUN_KEY, value);
+export const readPendingResult = () => readJson(PENDING_RESULT_KEY);
+export const storePendingResult = (value: unknown) => writeJson(PENDING_RESULT_KEY, value);
+export const hasUnfinishedRun = () => readActiveRun() !== null || readPendingResult() !== null;
+
 export function saveRecord(key: string, record: SavedRun) {
   const records = readRecords(key);
   try {

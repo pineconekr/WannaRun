@@ -7,6 +7,11 @@ export type RunResult = {
   path: LocationPosition[]; speedSamples: SpeedSample[]; serverId?: string;
 };
 export type RunPhase = 'ready' | 'running' | 'paused' | 'finished';
+export type RunSnapshot = {
+  id: string; source: 'gps' | 'demo'; started: number; pausedMs: number; pausedAt: number;
+  distance: number; points: number; path: LocationPosition[]; pathSegments: LocationPosition[][];
+  samples: SpeedSample[]; lastTimestamp: number;
+};
 
 export function distanceBetween(a: LocationPosition, b: LocationPosition): number {
   const rad = Math.PI / 180;
@@ -130,6 +135,31 @@ export class RunningSession {
     if (!last || elapsed_s > last.elapsed_s) this.samples.push({ elapsed_s, mps: this.speed });
     else if (elapsed_s === last.elapsed_s) last.mps = this.speed;
     return true;
+  }
+
+  /** 앱이 닫혀도 이어 갈 수 있게 저장할 값. 직전 위치는 버려, 복원 뒤 첫 위치는 새 구간으로 시작합니다. */
+  snapshot(now = Date.now()): RunSnapshot {
+    return {
+      id: this.id, source: this.source, started: this.started, pausedMs: this.pausedMs,
+      // 달리던 중이면 저장한 순간에 멈춘 것으로 둡니다. 앱이 꺼져 있던 시간은 러닝 시간에 넣지 않습니다.
+      pausedAt: this.pausedAt ?? now, distance: this.distance, points: this.points,
+      path: this.path, pathSegments: this.pathSegments, samples: this.samples, lastTimestamp: this.lastTimestamp,
+    };
+  }
+
+  /** 저장해 둔 러닝을 일시정지 상태로 되살립니다. 값이 맞지 않으면 null. */
+  static restore(data: unknown): RunningSession | null {
+    const value = data as Partial<RunSnapshot> | null;
+    if (!value || typeof value.id !== 'string' || (value.source !== 'gps' && value.source !== 'demo') ||
+      ![value.started, value.pausedMs, value.pausedAt, value.distance, value.points, value.lastTimestamp].every(Number.isFinite) ||
+      !Array.isArray(value.path) || !Array.isArray(value.pathSegments) || !Array.isArray(value.samples)) return null;
+    const run = new RunningSession(value.source, value.started);
+    Object.assign(run, {
+      id: value.id, phase: 'paused', pausedAt: value.pausedAt, pausedMs: value.pausedMs, distance: value.distance,
+      points: value.points, path: value.path, pathSegments: value.pathSegments, samples: value.samples,
+    });
+    run.lastTimestamp = value.lastTimestamp!;
+    return run;
   }
 
   finish(now = Date.now()): RunResult {

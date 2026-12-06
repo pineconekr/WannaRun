@@ -6,5 +6,5 @@
     <string name="custom_url_scheme">kr.wannarun.app</string>
     <string name="capacitor_background_geolocation_notification_channel_name">러닝 위치 기록</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
-    <string name="capacitor_background_geolocation_notification_color">#176b4a</string>
+    <string name="capacitor_background_geolocation_notification_color">#f76707</string>
 </resources>

@@ -1,11 +1,11 @@
 // 홈: 이번 주 현황판. 이번 주 거리, 앞 순위까지 남은 거리, 최근 러닝, 내 영토를 보여줍니다.
-import RunSticker from '../components/RunSticker';
 import React, { forwardRef, useEffect, useState } from 'react';
 import { useAuth } from '../components/AuthProvider';
 import TerritoryMap from '../components/map/TerritoryMap';
 import { RankingItem } from '../components/RankingItem';
-import { CellCount, PlayIcon, RetryError, TerritoryRules } from '../components/ui';
+import { CellCount, CourseMark, PlayIcon, RetryError, TerritoryRules } from '../components/ui';
 import RecommendedCourses from '../components/RecommendedCourses';
+import RunSticker from '../components/RunSticker';
 import { getRunningRecords } from '../services/api';
 import { authRequest } from '../services/auth';
 import { formatGap, formatKm, formatRunDate, territoryPitches } from '../services/format';
@@ -87,8 +87,11 @@ function useWeek(): { week: Week | null; error: string; retry: () => void } {
   return { week, error, retry: () => setAttempt(value => value + 1) };
 }
 
+/** 내 순위와 바로 위·아래 러너. */
+type Around = { me: Entry; above: Entry | undefined; below: Entry | undefined };
+
 /** 내 순위 바로 위·아래 러너. 내가 랭킹에 없으면 null. */
-function neighbours(standings: Entry[], userId: string) {
+function neighbours(standings: Entry[], userId: string): Around | null {
   const index = standings.findIndex(entry => entry.user_id === userId);
   if (index < 0) return null;
   const me = standings[index];
@@ -143,11 +146,30 @@ function RaceSkeleton() {
   </div>;
 }
 
-function headline(week: Week | null, cellCount: number) {
-  if (!week) return <>이번 주 <span className="wr-week-distance wr-pending">–.–</span>km 달렸어요</>;
-  if (week.distanceMeters > 0) return <>이번 주 <span className="wr-week-distance">{formatKm(week.distanceMeters)}</span>km 달렸어요</>;
-  if (week.runs > 0) return <>이번 주 <span className="wr-week-distance">{week.runs}</span>번 달렸어요</>;
-  return cellCount === 0 ? '첫 러닝으로 첫 땅을 차지해 보세요' : '이번 주 첫 러닝을 기다려요';
+/** 앞 순위까지 채운 비율(0–1). 1위면 1, 순위가 없으면 null. */
+function rankProgress(around: Around | null) {
+  if (!around) return null;
+  if (!around.above) return 1;
+  return around.above.total_distance_m > 0 ? Math.min(1, around.me.total_distance_m / around.above.total_distance_m) : 0;
+}
+
+/** 이번 주 내 위치에서 앞 순위까지를 오리엔티어링 코스의 한 구간처럼 그립니다. 1위면 도착 기호까지 다 채웁니다. */
+function CourseLeg({ around }: { around: Around }) {
+  const { me, above } = around;
+  const gap = above ? above.total_distance_m - me.total_distance_m : 0;
+  const progress = rankProgress(around) ?? 0;
+  const label = above ? `이번 주 ${me.rank}위, ${above.rank}위 ${above.username}님까지 ${formatGap(gap)} 남았어요` : '이번 주 1위예요';
+  return <div className="wr-leg" role="img" aria-label={label}>
+    <div className="wr-leg-track">
+      <CourseMark kind="start" />
+      <span className="wr-leg-line"><span style={{ transform: `scaleX(${progress})` }} /></span>
+      <CourseMark kind={above ? 'control' : 'finish'} />
+    </div>
+    <div className="wr-leg-labels" aria-hidden="true">
+      <span><strong className="wr-num">{me.rank}위</strong> 나</span>
+      {above ? <span><strong className="wr-num">{formatGap(gap)}</strong> 앞 {above.rank}위</span> : <span>1위 자리</span>}
+    </div>
+  </div>;
 }
 
 type Props = {
@@ -172,22 +194,54 @@ const HomeTab = forwardRef<HTMLElement, Props>(function HomeTab({ runStatus, onS
   const description = error ? '이번 주 기록을 불러오지 못했어요.'
     : week === null ? '이번 주 기록을 불러오고 있어요…'
     : week.runs > 0 ? `GPS 러닝 ${week.runs}회 · 월요일부터 모은 거리예요.`
+    : cellCount === 0 ? '첫 러닝으로 첫 땅을 차지해 보세요.'
     : 'GPS로 달린 거리만 이번 주 랭킹에 쌓여요.';
 
-  return <section className="wr-week" aria-labelledby="week-title">
-    <div className="wr-home-greeting"><span>LET’S GO, RUNNER!</span><span aria-hidden="true">✦</span></div>
-    <div className="wr-home-hero">
-      <div className="wr-hero-topline"><span className="wr-club-tag">MY LITTLE RUN CLUB</span><span className="wr-hero-note">나만의 페이스로</span></div>
-      <div className="wr-hero-heading"><h1 id="week-title">{headline(week, cellCount)}</h1><RunSticker /></div>
-      <p className="wr-description">{description}</p>
+  const dday = nextBusanEvent ? daysUntilEvent(nextBusanEvent) : 0;
 
-    <button className="wr-primary-button wr-start-button" type="button" onClick={onStart}>
-      {startLabel}
-      <PlayIcon />
-    </button>
+  return <section className="wr-week wr-bento" aria-labelledby="week-title">
+    <div className="wr-board wr-tile">
+      <div className="wr-board-head">
+        <div>
+          <h1 id="week-title" className="wr-board-title">이번 주</h1>
+          <p className="wr-description">{description}</p>
+        </div>
+        <RunSticker />
+      </div>
+      <p className="wr-score">{week
+        ? <span className="wr-week-distance">{formatKm(week.distanceMeters)}</span>
+        : <span className="wr-week-distance wr-pending">–.–</span>}<small>km</small></p>
+      {around && <CourseLeg around={around} />}
+      <button className="wr-primary-button wr-start-button" type="button" onClick={onStart}>
+        {startLabel}
+        <PlayIcon />
+      </button>
     </div>
 
-    <section className="wr-week-section" aria-labelledby="race-title">
+    {week?.recent && <button type="button" className="wr-tile wr-mini wr-mini-recent" onClick={onHistory}>
+      <span className="wr-mini-title">최근 러닝</span>
+      <span className="wr-mini-value">{formatKm(week.recent.distanceMeters, 2)}<small>km</small></span>
+      <span className="wr-mini-name">{week.recent.title || '오늘의 러닝'}{week.recent.source === 'demo' && <span className="wr-recent-badge">데모</span>}</span>
+      <span className="wr-muted">{formatRunDate(week.recent.startedAt)} · {pace(week.recent)}/km</span>
+    </button>}
+
+    {nextBusanEvent && <button type="button" className="wr-tile wr-mini wr-mini-event" onClick={onEvents}>
+      <span className="wr-mini-title">부산 대회</span>
+      <span className="wr-mini-value">{dday === 0 ? 'D-Day' : `D-${dday}`}</span>
+      <span className="wr-mini-name">{nextBusanEvent.name}</span>
+      <span className="wr-muted">{eventDate(nextBusanEvent).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })} · {nextBusanEvent.location}</span>
+    </button>}
+
+    <section ref={territoryRef} className="wr-tile wr-turf" aria-labelledby="turf-title">
+      <h2 id="turf-title">내 영토 <CellCount className="wr-section-count" value={cellCount} /></h2>
+      {pitches && <p className="wr-description">{pitches}</p>}
+      {cellCount > 0
+        ? <TerritoryMap className="wr-week-map" cells={territory} showRivals={Boolean(user)}
+          label={`내 영토 ${cellCount}칸${user ? '과 주변 다른 러너의 칸' : ''}을 표시한 지도`} />
+        : <TerritoryRules />}
+    </section>
+
+    <section className="wr-tile wr-race-tile" aria-labelledby="race-title">
       <div className="wr-week-heading">
         <h2 id="race-title">이번 주 순위</h2>
         {user && <button type="button" className="wr-link-button" onClick={onLeaderboard}>랭킹 더 보기</button>}
@@ -200,42 +254,9 @@ const HomeTab = forwardRef<HTMLElement, Props>(function HomeTab({ runStatus, onS
         : <RaceSkeleton />}
     </section>
 
-    {week?.recent && <section className="wr-week-section" aria-labelledby="recent-title">
-      <h2 id="recent-title">최근 러닝</h2>
-      <button type="button" className="wr-recent" onClick={onHistory}>
-        <span>
-          <strong>{week.recent.title || '오늘의 러닝'}{week.recent.source === 'demo' && <span className="wr-recent-badge">데모</span>}</strong>
-          <span className="wr-muted">{formatRunDate(week.recent.startedAt)} · {pace(week.recent)}/km{week.recent.source === 'demo' ? ' · 순위 제외' : ''}</span>
-        </span>
-        <span className="wr-recent-distance">{formatKm(week.recent.distanceMeters, 2)}<small>km</small></span>
-      </button>
-    </section>}
-
-    <section ref={territoryRef} className="wr-week-section wr-turf" aria-labelledby="turf-title">
-      <h2 id="turf-title">내 영토 <CellCount className="wr-section-count" value={cellCount} /></h2>
-      {pitches && <p className="wr-description">{pitches}</p>}
-      {cellCount > 0
-        ? <TerritoryMap className="wr-week-map" cells={territory} showRivals={Boolean(user)}
-          label={`내 영토 ${cellCount}칸${user ? '과 주변 다른 러너의 칸' : ''}을 표시한 지도`} />
-        : <TerritoryRules />}
-    </section>
-
-    <section className="wr-week-section" aria-labelledby="busan-title">
-      <div className="wr-week-heading">
-        <h2 id="busan-title">부산에서 달리기</h2>
-        <button type="button" className="wr-link-button" onClick={onEvents}>대회 일정 보기</button>
-      </div>
-      {nextBusanEvent && <button className="wr-event-highlight" type="button" onClick={onEvents}
-        aria-label={`${nextBusanEvent.name}, ${daysUntilEvent(nextBusanEvent) === 0 ? '대회 당일' : `D-${daysUntilEvent(nextBusanEvent)}`}. 부산 대회 일정 보기`}>
-        <span className="wr-event-highlight-copy">
-          <small>다가오는 부산 대회</small>
-          <strong>{nextBusanEvent.name}</strong>
-          <span>{eventDate(nextBusanEvent).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })} · {nextBusanEvent.location}</span>
-        </span>
-        <strong className="wr-event-dday">{daysUntilEvent(nextBusanEvent) === 0 ? 'D-Day' : `D-${daysUntilEvent(nextBusanEvent)}`}</strong>
-      </button>}
+    <div className="wr-bento-wide">
       <RecommendedCourses onStart={onPrepare} />
-    </section>
+    </div>
   </section>;
 });
 

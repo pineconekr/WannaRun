@@ -25,14 +25,25 @@ function readToken() {
 function storeToken(token: string | null) {
   try { if (token) localStorage.setItem(key, token); else localStorage.removeItem(key); } catch { /* Memory session still works. */ }
 }
+// 마지막으로 확인한 계정. 앱을 열 때 서버 확인을 기다리지 않고 바로 화면을 띄우는 데 씁니다.
+const userKey = 'wannarun.auth.user';
+function readUser(): User | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(userKey) ?? 'null');
+    return value && typeof value.id === 'string' && typeof value.username === 'string' ? value : null;
+  } catch { return null; }
+}
+function storeUser(user: User | null) {
+  try { if (user) localStorage.setItem(userKey, JSON.stringify(user)); else localStorage.removeItem(userKey); } catch { /* 다음 실행 때 서버 확인을 기다릴 뿐입니다. */ }
+}
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(readToken);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => token ? readUser() : null);
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  function clear() { storeToken(null); setToken(null); setUser(null); setOffline(false); }
+  function clear() { storeToken(null); storeUser(null); setToken(null); setUser(null); setOffline(false); }
   useEffect(() => {
     const onUnauthorized = () => { clear(); setError(''); };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -49,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!token) { setLoading(false); return; }
     setLoading(true); setError('');
     authRequest<User>('/users/me', {}, token)
-      .then(value => { if (active) { setUser(value); setOffline(false); } })
+      .then(value => { if (active) { setUser(value); storeUser(value); setOffline(false); } })
       .catch(reason => {
         if (!active) return;
         if (reason instanceof ApiError && reason.status === 401) clear();

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Polyline, useMap } from 'react-leaflet';
 import { latLngBounds, type LeafletEvent, type Path } from 'leaflet';
 import TerritoryLayer from './TerritoryLayer';
+import { RouteEnds } from './CourseMarker';
 import RivalLoader from './RivalLoader';
 import { DEFAULT_CENTER, MAX_ZOOM, MapTiles } from './MapTiles';
 import { useRivalTerritory, type Position, type Territory } from '../../services/territory';
@@ -72,6 +73,7 @@ export default function TerritoryMap({ cells, fresh, route, label, className = '
       <FitToContent points={points} />
       <MapTiles onLoad={markReady} />
       {route && route.length > 1 && <Polyline positions={route} className="wr-route is-draw" interactive={false} eventHandlers={drawHandlers} />}
+      {route && route.length > 1 && <RouteEnds route={route} />}
       {showRivals && <RivalLoader />}
       <TerritoryLayer cells={cells} fresh={fresh} stagger rivals={showRivals ? rivals : NO_RIVALS} />
     </MapContainer>

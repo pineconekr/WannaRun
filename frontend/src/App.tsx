@@ -2,12 +2,13 @@ import React from 'react';
 import HomeScreen from './screens/HomeScreen';
 import AuthScreen from './screens/AuthScreen';
 import { AuthProvider, useAuth } from './components/AuthProvider';
+import { FlagMark } from './components/ui';
 
 const GUEST_KEY = 'wannarun.guest';
 
 function AuthShell({ children }: { children: React.ReactNode }) {
   return <div className="wr-home"><main className="wr-shell">
-    <header className="wr-header"><span className="wr-logo">Wanna<span>Run</span></span></header>
+    <header className="wr-header"><span className="wr-logo"><FlagMark /><span>WannaRun</span></span></header>
     {children}
   </main></div>;
 }

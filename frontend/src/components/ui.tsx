@@ -9,7 +9,25 @@ export function PlayIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" /></svg>;
 }
 
-/** 영토 칸 수. 이 앱의 화폐라 어디서나 귤색 육각형과 함께 씁니다. signed는 "+3칸"처럼 증가분을 나타낼 때. */
+/** 오리엔티어링 통과 지점 깃발. 로고에 씁니다. */
+export function FlagMark() {
+  return <svg className="wr-flag" viewBox="0 0 24 24" aria-hidden="true">
+    <path className="wr-flag-light" d="M2.75 2.75h18.5L2.75 21.25Z" />
+    <path className="wr-flag-dark" d="M21.25 2.75v18.5H2.75Z" />
+    <rect className="wr-flag-edge" x="2.75" y="2.75" width="18.5" height="18.5" rx="1.5" />
+  </svg>;
+}
+
+/** 코스 기호: 출발 삼각형, 통과 지점 원, 도착 이중 원. */
+export function CourseMark({ kind, className = '' }: { kind: 'start' | 'control' | 'finish'; className?: string }) {
+  return <svg className={`wr-course-mark ${className}`} viewBox="0 0 24 24" aria-hidden="true">
+    {kind === 'start' ? <path d="M12 3.5 21 19.5H3Z" />
+      : kind === 'control' ? <circle cx="12" cy="12" r="8.5" />
+      : <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /></>}
+  </svg>;
+}
+
+/** 영토 칸 수. 이 앱의 화폐라 어디서나 초록 육각형과 함께 씁니다. signed는 "+3칸"처럼 증가분을 나타낼 때. */
 export function CellCount({ value, signed = false, className = '' }: { value: number; signed?: boolean; className?: string }) {
   return <span className={`wr-cells ${className}`}>
     <HexIcon />
@@ -20,10 +38,20 @@ export function CellCount({ value, signed = false, className = '' }: { value: nu
 /** 땅따먹기 방법 3단계. 첫 화면과 영토가 없는 홈에서 같은 문구로 씁니다. */
 export function TerritoryRules() {
   return <ol className="wr-rules" aria-label="땅따먹기 방법">
-    <li><strong>달리기</strong>GPS 러닝을 시작하고 평소처럼 달려요.</li>
-    <li><strong>차지하기</strong>지나간 길 주변의 육각형 칸이 내 땅이 돼요.</li>
-    <li><strong>빼앗기</strong>다른 러너의 칸을 지나가면 내 땅이 돼요. 내 칸도 빼앗길 수 있어요.</li>
+    <li><CourseMark kind="start" /><strong>달리기</strong>GPS 러닝을 시작하고 평소처럼 달려요.</li>
+    <li><CourseMark kind="control" /><strong>차지하기</strong>지나간 길 주변의 육각형 칸이 내 땅이 돼요.</li>
+    <li><CourseMark kind="finish" /><strong>빼앗기</strong>다른 러너의 칸을 지나가면 내 땅이 돼요. 내 칸도 빼앗길 수 있어요.</li>
   </ol>;
+}
+
+/** 목록을 처음 불러오는 동안 자리를 지키는 빈 줄. 다 불러와도 화면이 접혔다 펴지지 않습니다. */
+export function ListSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return <div aria-busy="true">
+    <p className="wr-sr" role="status">{label}</p>
+    <ol className="wr-ranking-list wr-skeleton" aria-hidden="true">
+      {Array.from({ length: rows }, (_, row) => <li key={row} className="wr-race-ghost" />)}
+    </ol>
+  </div>;
 }
 
 /** 불러오기 실패와 다시 시도. */

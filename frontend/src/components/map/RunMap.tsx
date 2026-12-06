@@ -4,6 +4,7 @@ import { Circle, CircleMarker, MapContainer, Polyline, Popup, useMap, useMapEven
 import TerritoryLayer from './TerritoryLayer';
 import RivalLoader from './RivalLoader';
 import { DEFAULT_CENTER, MAX_ZOOM, MapTiles } from './MapTiles';
+import { RouteEnds } from './CourseMarker';
 import { HexIcon } from '../ui';
 import { useRivalTerritory, type Position, type Territory } from '../../services/territory';
 
@@ -68,10 +69,8 @@ function RunMap({
         <RivalLoader />
         {showTerritory && <TerritoryLayer cells={cells} fresh={fresh} rivals={rivals} />}
         {showPlan && route.length > 1 && <Polyline positions={route} className="wr-route is-plan" interactive={false} />}
-        {showWaypoints && route.map((p, i) => <CircleMarker key={`${i}:${i === 0 ? 's' : i === last ? 'e' : 'm'}`} center={p} radius={i === 0 || i === last ? 8 : 6}
-          className={i === 0 ? 'wr-waypoint is-start' : 'wr-waypoint'}>
-          <Popup>{i === 0 ? '출발' : i === last ? '도착' : `경유지 ${i}`}</Popup>
-        </CircleMarker>)}
+        {showWaypoints && route.map((p, i) => i > 0 && i < last && <CircleMarker key={`m:${i}`} center={p} radius={7} className="wr-waypoint"><Popup>경유지 {i}</Popup></CircleMarker>)}
+        {showWaypoints && <RouteEnds route={route} />}
         {segments.map((segment, i) => segment.length > 1 && <Polyline key={i} positions={segment} className="wr-route" interactive={false} />)}
         {position && accuracy !== null && <Circle center={position} radius={accuracy} className="wr-accuracy" interactive={false} />}
         {position && <CircleMarker center={position} radius={8} className="wr-me"><Popup>현재 위치</Popup></CircleMarker>}

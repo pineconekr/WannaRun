@@ -3,14 +3,17 @@ import RunScreen from "./RunScreen";
 
 import ProfileScreen from "./ProfileScreen";
 import HistoryScreen from "./HistoryScreen";
-import LeaderboardScreen from "./LeaderboardScreen";
+import LeaderboardScreen, { prefetchLeaderboard } from "./LeaderboardScreen";
+import { useAuth } from "../components/AuthProvider";
+import { getRunningRecords } from "../services/api";
 import BusanEventsScreen from "./BusanEventsScreen";
 
 import BottomNavigation from "../components/BottomNavigation";
 import type { NavigationTab } from "../components/BottomNavigation";
-import { CellCount } from "../components/ui";
+import { CellCount, FlagMark } from "../components/ui";
 import HomeTab, { type RunStatus } from "./HomeTab";
 import { useTerritory } from "../services/territory";
+import { hasUnfinishedRun } from "../services/runRecords";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -34,9 +37,11 @@ function useCountUp(target: number) {
 }
 
 export default function HomeScreen() {
-  const [activeTab, setActiveTab] = useState<NavigationTab>("home");
+  const { token, user } = useAuth();
+  // 앱이 닫혀 멈춘 러닝이나 저장하지 않은 결과가 있으면 러닝 탭에서 다시 시작합니다.
+  const [activeTab, setActiveTab] = useState<NavigationTab>(() => hasUnfinishedRun() ? "run" : "home");
   // 처음 연 뒤에는 다른 탭으로 옮겨도 러닝 측정을 유지합니다.
-  const [runMounted, setRunMounted] = useState(false);
+  const [runMounted, setRunMounted] = useState(activeTab === "run");
   const [runStatus, setRunStatus] = useState<RunStatus>("ready");
   // 홈의 시작 버튼이 누를 때마다 올리는 번호. 러닝 화면이 바뀐 번호를 보면 측정을 시작합니다.
   const [startRequest, setStartRequest] = useState(0);
@@ -63,6 +68,12 @@ export default function HomeScreen() {
     territorySection.current?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
   }, [scrollToTerritory, activeTab]);
 
+  function prefetch(tab: NavigationTab) {
+    if (!token || !user) return;
+    if (tab === "history" || tab === "profile") getRunningRecords(token).catch(() => { /* 화면을 열면 다시 받습니다. */ });
+    if (tab === "leaderboard") prefetchLeaderboard(token, user.id);
+  }
+
   function startFromHome() {
     setActiveTab("run");
     if (runStatus === "ready") setStartRequest(value => value + 1);
@@ -70,7 +81,7 @@ export default function HomeScreen() {
 
   return (
     <div className="wr-home" ref={scroller}>
-      <div className="wr-shell">
+      <div className="wr-shell wr-app">
         <header className="wr-header">
           <a
             className="wr-logo"
@@ -80,7 +91,7 @@ export default function HomeScreen() {
               setActiveTab("home");
             }}
           >
-            Wanna<span>Run</span>
+            <FlagMark /><span>WannaRun</span>
           </a>
           <button type="button" className="wr-hud" onClick={() => { setActiveTab("home"); setScrollToTerritory(true); }}>
             <span className="wr-sr">내 영토 보기: </span>
@@ -89,7 +100,7 @@ export default function HomeScreen() {
         </header>
 
         <main className="wr-main">
-          {activeTab === "profile" ? <ProfileScreen /> : activeTab === "history" ? <HistoryScreen onStart={startFromHome} /> : activeTab === "leaderboard" ? <LeaderboardScreen onLogin={() => setActiveTab("profile")} /> : activeTab === "events" ? <BusanEventsScreen /> : activeTab === "home" ? (
+          {activeTab === "profile" ? <ProfileScreen /> : activeTab === "history" ? <HistoryScreen onStart={startFromHome} /> : activeTab === "leaderboard" ? <LeaderboardScreen onLogin={() => setActiveTab("profile")} /> : activeTab === "events" ? <BusanEventsScreen onBack={() => setActiveTab("home")} /> : activeTab === "home" ? (
             <HomeTab ref={territorySection} runStatus={runStatus} onStart={startFromHome} onHistory={() => setActiveTab("history")}
               onLeaderboard={() => setActiveTab("leaderboard")} onLogin={() => setActiveTab("profile")}
               onEvents={() => setActiveTab("events")} onPrepare={() => setActiveTab("run")} />
@@ -104,6 +115,7 @@ export default function HomeScreen() {
           activeTab={activeTab}
           runStatus={runStatus}
           onChange={setActiveTab}
+          onIntent={prefetch}
         />
       </div>
     </div>

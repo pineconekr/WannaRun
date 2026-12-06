@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../components/AuthProvider';
 import { authRequest } from '../services/auth';
 import { RankingItem } from '../components/RankingItem';
-import { RetryError } from '../components/ui';
+import { ListSkeleton, RetryError } from '../components/ui';
 import { formatGap, formatHoursMinutes } from '../services/format';
 
 type Period = 'all' | 'week' | 'month';
@@ -16,6 +16,31 @@ const periods: { value: Period; label: string }[] = [
   { value: 'week', label: '이번 주' }, { value: 'month', label: '이번 달' }, { value: 'all', label: '누적' },
 ];
 const metrics: { value: Metric; label: string }[] = [{ value: 'distance', label: '거리' }, { value: 'territory', label: '영토' }];
+
+// 마지막으로 받은 랭킹(계정·기준·기간별). 다시 열면 먼저 보여주고 새로 받습니다.
+const cache = new Map<string, Result>();
+const cacheKey = (userId: string | undefined, metric: Metric, period: Period) => `${userId}:${metric === 'territory' ? 'territory' : `distance:${period}`}`;
+
+const inFlight = new Map<string, Promise<Result>>();
+// 기록이 바뀌면 그 전에 보낸 요청은 같이 쓰지 않습니다.
+window.addEventListener('wannarun:records', () => inFlight.clear());
+// 미리 받기와 화면 열기가 겹치면 요청 하나를 같이 씁니다.
+function loadBoard(token: string, metric: Metric, period: Period): Promise<Result> {
+  const id = `${token}:${metric}:${period}`;
+  const pending = inFlight.get(id);
+  if (pending) return pending;
+  const request: Promise<Result> = (metric === 'territory'
+    ? authRequest<{ entries: TerritoryEntry[] }>('/leaderboard/territory', {}, token).then(value => ({ metric: 'territory' as const, ...value }))
+    : authRequest<{ period: Period; entries: Entry[] }>(`/leaderboard?period=${period}`, {}, token).then(value => ({ metric: 'distance' as const, ...value })))
+    .finally(() => inFlight.delete(id));
+  inFlight.set(id, request);
+  return request;
+}
+
+/** 랭킹 탭을 누르기 시작할 때 이번 주 거리 랭킹을 미리 받아 둡니다. */
+export function prefetchLeaderboard(token: string, userId: string) {
+  loadBoard(token, 'distance', 'week').then(value => cache.set(cacheKey(userId, 'distance', 'week'), value), () => { /* 탭을 열면 다시 받습니다. */ });
+}
 
 function metaFor(entry: Entry, entries: Entry[], self: boolean) {
   const base = `${entry.run_count}회 · ${formatHoursMinutes(entry.total_duration_s)}`;
@@ -38,7 +63,9 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
   const { token, user } = useAuth();
   const [metric, setMetric] = useState<Metric>('distance');
   const [period, setPeriod] = useState<Period>('week');
-  const [result, setResult] = useState<Result | null>(null);
+  const key = cacheKey(user?.id, metric, period);
+  const [results, setResults] = useState<Record<string, Result>>(() => Object.fromEntries(cache));
+  const result = results[key] ?? null;
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [openRunner, setOpenRunner] = useState<string | null>(null);
@@ -47,20 +74,16 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
     let request = 0;
     function refresh() {
       const current = ++request;
-      setResult(null);
       setError('');
       if (!token) return;
-      const load: Promise<Result> = metric === 'territory'
-        ? authRequest<{ entries: TerritoryEntry[] }>('/leaderboard/territory', {}, token).then(value => ({ metric: 'territory', ...value }))
-        : authRequest<{ period: Period; entries: Entry[] }>(`/leaderboard?period=${period}`, {}, token).then(value => ({ metric: 'distance', ...value }));
-      load
-        .then(value => { if (active && request === current) setResult(value); })
+      loadBoard(token, metric, period)
+        .then(value => { cache.set(key, value); if (active && request === current) setResults(Object.fromEntries(cache)); })
         .catch(reason => { if (active && request === current) setError(reason instanceof Error ? reason.message : '랭킹을 불러오지 못했어요. 다시 시도해 주세요.'); });
     }
     refresh();
     window.addEventListener('wannarun:records', refresh);
     return () => { active = false; window.removeEventListener('wannarun:records', refresh); };
-  }, [token, metric, period, attempt]);
+  }, [token, key, attempt]);
 
   const periodLabel = periods.find(item => item.value === period)?.label;
   const selfListed = result?.entries.some(entry => entry.user_id === user?.id);
@@ -79,8 +102,8 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
       {metric === 'distance' && <div className="wr-filters" role="group" aria-label="랭킹 기간">
         {periods.map(item => <button type="button" key={item.value} aria-pressed={period === item.value} onClick={() => setPeriod(item.value)}>{item.label}</button>)}
       </div>}
-      {error ? <RetryError message={error} onRetry={() => setAttempt(value => value + 1)} />
-        : result === null || result.metric !== metric ? <p className="wr-notice" role="status">랭킹을 불러오고 있어요…</p>
+      {error && <RetryError message={error} onRetry={() => setAttempt(value => value + 1)} />}
+      {result === null ? !error && <ListSkeleton label="랭킹을 불러오고 있어요" rows={5} />
         : result.metric === 'territory' ? result.entries.length === 0
           ? <p className="wr-description" role="status">아직 영토를 가진 러너가 없어요. 첫 칸의 주인이 되어 보세요.</p>
           : <>

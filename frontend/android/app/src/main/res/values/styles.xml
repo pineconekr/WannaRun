@@ -9,12 +9,12 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
-    <!-- 앱 배경(--wr-canvas)과 같은 밝은 상태 표시줄에 어두운 아이콘. 다크 모드에서도 웹 화면과 어긋나지 않게 Light 고정. -->
+    <!-- 앱 바탕(CSS 변수 wr-canvas, 밝은 종이색)과 같은 상태 표시줄에 어두운 아이콘. -->
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <item name="android:statusBarColor">#f4f5ef</item>
+        <item name="android:statusBarColor">#f4f6f1</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
