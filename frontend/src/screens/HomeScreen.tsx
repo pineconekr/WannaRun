@@ -1,20 +1,25 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import RunScreen from "./RunScreen";
 
-import ProfileScreen from "./ProfileScreen";
-import HistoryScreen from "./HistoryScreen";
 import LeaderboardScreen, { prefetchLeaderboard } from "./LeaderboardScreen";
 import { useAuth } from "../components/AuthProvider";
 import { getRunningRecords } from "../services/api";
-import BusanEventsScreen from "./BusanEventsScreen";
 
 import BottomNavigation from "../components/BottomNavigation";
 import type { NavigationTab } from "../components/BottomNavigation";
-import { CellCount, FlagMark } from "../components/ui";
+import { CellCount, FlagMark, ListSkeleton } from "../components/ui";
 import { DEMO_LOGIN } from "../services/demoSite";
 import HomeTab, { type RunStatus } from "./HomeTab";
 import { useTerritory } from "../services/territory";
 import { hasUnfinishedRun } from "../services/runRecords";
+
+// 첫 화면(홈·러닝)에 필요 없는 화면은 따로 받아 첫 로딩을 줄입니다. 메뉴를 누르기 시작할 때(onIntent) 미리 받습니다.
+const loadProfile = () => import("./ProfileScreen");
+const loadHistory = () => import("./HistoryScreen");
+const loadEvents = () => import("./BusanEventsScreen");
+const ProfileScreen = lazy(loadProfile);
+const HistoryScreen = lazy(loadHistory);
+const BusanEventsScreen = lazy(loadEvents);
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -40,7 +45,7 @@ function useCountUp(target: number) {
 export default function HomeScreen() {
   const { token, user } = useAuth();
   // 앱이 닫혀 멈춘 러닝이나 저장하지 않은 결과가 있으면 러닝 탭에서 다시 시작합니다.
-  const [activeTab, setActiveTab] = useState<NavigationTab>(() => hasUnfinishedRun() ? "run" : "home");
+  const [activeTab, showTab] = useState<NavigationTab>(() => hasUnfinishedRun() ? "run" : "home");
   // 처음 연 뒤에는 다른 탭으로 옮겨도 러닝 측정을 유지합니다.
   const [runMounted, setRunMounted] = useState(activeTab === "run");
   const [runStatus, setRunStatus] = useState<RunStatus>("ready");
@@ -69,7 +74,24 @@ export default function HomeScreen() {
     territorySection.current?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
   }, [scrollToTerritory, activeTab]);
 
+  // 탭 이동을 브라우저 기록에 남겨 뒤로가기(브라우저·Android 뒤로 버튼)가 앞 탭으로 돌아가게 합니다.
+  // 기록이 바닥나면(첫 화면) 브라우저는 페이지를, Android 앱은 앱을 닫습니다.
+  useEffect(() => {
+    history.replaceState({ ...history.state, wrTab: activeTab }, "");
+    const back = (event: PopStateEvent) => showTab((event.state?.wrTab as NavigationTab | undefined) ?? "home");
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+
+  function setActiveTab(tab: NavigationTab) {
+    if (tab === activeTab) return;
+    history.pushState({ wrTab: tab }, "");
+    showTab(tab);
+  }
+
   function prefetch(tab: NavigationTab) {
+    if (tab === "profile") void loadProfile();
+    if (tab === "history") void loadHistory();
     if (!token || !user) return;
     if (tab === "history" || tab === "profile") getRunningRecords(token).catch(() => { /* 화면을 열면 다시 받습니다. */ });
     if (tab === "leaderboard") prefetchLeaderboard(token, user.id);
@@ -101,11 +123,13 @@ export default function HomeScreen() {
         </header>
 
         <main className="wr-main">
-          {activeTab === "profile" ? <ProfileScreen /> : activeTab === "history" ? <HistoryScreen onStart={startFromHome} /> : activeTab === "leaderboard" ? <LeaderboardScreen onLogin={() => setActiveTab("profile")} /> : activeTab === "events" ? <BusanEventsScreen onBack={() => setActiveTab("home")} /> : activeTab === "home" ? (
-            <HomeTab ref={territorySection} runStatus={runStatus} onStart={startFromHome} onHistory={() => setActiveTab("history")}
-              onLeaderboard={() => setActiveTab("leaderboard")} onLogin={() => setActiveTab("profile")}
-              onEvents={() => setActiveTab("events")} onPrepare={() => setActiveTab("run")} />
-          ) : null}
+          <Suspense fallback={<ListSkeleton label="화면을 불러오고 있어요" rows={3} />}>
+            {activeTab === "profile" ? <ProfileScreen /> : activeTab === "history" ? <HistoryScreen onStart={startFromHome} /> : activeTab === "leaderboard" ? <LeaderboardScreen onLogin={() => setActiveTab("profile")} /> : activeTab === "events" ? <BusanEventsScreen onBack={() => setActiveTab("home")} /> : activeTab === "home" ? (
+              <HomeTab ref={territorySection} runStatus={runStatus} onStart={startFromHome} onHistory={() => setActiveTab("history")}
+                onLeaderboard={() => setActiveTab("leaderboard")} onLogin={() => setActiveTab("profile")}
+                onEvents={() => { void loadEvents(); setActiveTab("events"); }} onPrepare={() => setActiveTab("run")} />
+            ) : null}
+          </Suspense>
           {runMounted && <div hidden={activeTab !== "run"}>
             <RunScreen onHistory={() => setActiveTab("history")} startRequest={startRequest} onStatusChange={setRunStatus}
               visible={activeTab === "run"} onLiveClaim={setLiveClaim} />
@@ -113,7 +137,7 @@ export default function HomeScreen() {
         </main>
 
         <BottomNavigation
-          activeTab={activeTab}
+          activeTab={activeTab === "events" ? "home" : activeTab}
           runStatus={runStatus}
           onChange={setActiveTab}
           onIntent={prefetch}

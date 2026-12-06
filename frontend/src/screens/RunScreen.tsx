@@ -69,7 +69,7 @@ function restorePending(): Pending | null {
 }
 
 function personalBest(run: RunResult, past: PastRun[]): string | null {
-  if (past.length === 0) return '첫 GPS 러닝이에요';
+  if (past.length === 0) return '첫 러닝이에요';
   const longest = Math.max(...past.map(item => item.distance));
   if (run.distanceMeters > longest) return `지금까지 가장 먼 거리예요 · 이전 최고 ${formatKm(longest, 2)}km`;
   if (run.distanceMeters < 1000 || run.durationSeconds <= 0) return null;
@@ -241,17 +241,17 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
     ? impact.before === null ? `저장하면 이번 주 ${impact.after}위에 올라요` : `저장하면 이번 주 ${impact.before}위 → ${impact.after}위로 올라가요`
     : impact?.ahead ? `${impact.ahead.rank}위까지 ${formatGap(impact.ahead.gap)} 남았어요` : null;
 
-  const claimSection = result && claim && <section className="wr-claim" aria-labelledby="claim-title">
+  const claimSection = result && claim && <section className={preview ? 'wr-claim is-preview' : 'wr-claim'} aria-labelledby="claim-title">
     <TerritoryMap className="wr-claim-map" cells={claim.cells} fresh={claim.added} route={result.path} onReady={() => setMapReady(true)}
       label={added ? `이번 러닝${preview ? '이 지나간' : '으로 새로 차지한'} ${added}칸을 표시한 지도` : '이번 러닝 경로 지도'} />
     <div className="wr-claim-copy">
       {added && preview ? <>
         <h2 id="claim-title">
-          <span aria-hidden="true"><CellCount className="wr-claim-count" value={count} signed /></span>
+          <span aria-hidden="true"><CellCount className="wr-claim-count" value={count} /></span>
           <span className="wr-sr">{added.toLocaleString('ko-KR')}칸</span>
           지나갔어요
         </h2>
-        <p>데모 러닝은 영토 경쟁에 들어가지 않아 내 땅은 그대로예요. GPS로 달리면 이 칸들이 내 땅이 돼요.</p>
+        <p>데모 러닝은 영토 경쟁에 들어가지 않아 내 땅은 그대로예요. 직접 달리면 이 칸들이 내 땅이 돼요.</p>
       </> : added ? <>
         <h2 id="claim-title">
           <span aria-hidden="true"><CellCount className="wr-claim-count" value={count} signed /></span>
@@ -297,9 +297,10 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
     </div>}
     {result && claim && <div className="wr-result">
       {claimSection}
+      {/* 저장하면 바뀌는 순위는 칸 카드 바로 아래에(가장 큰 동기를 저장 버튼보다 먼저). */}
+      {!saved && toAccount && rankLine && <p className="wr-rank-impact">{rankLine}</p>}
       <span className="wr-map-badge">{result.source === 'demo' ? '데모 · 순위 제외' : 'GPS 측정'}</span>
       <RunStats record={result} />
-      <SpeedChart samples={result.speedSamples} averageMps={result.durationSeconds > 0 ? result.distanceMeters / result.durationSeconds : 0} />
       <p className="wr-muted">{formatRunDate(result.startedAt)} 시작</p>
       <form className="wr-form" onSubmit={event => { event.preventDefault(); void save(); }}>
         <fieldset disabled={saved || saving}>
@@ -312,7 +313,6 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
           <small>{toAccount ? '경로와 속도 그래프까지 내 계정에 저장해요.'
             : token ? '이 기기에만 저장해요. 계정 기록과 랭킹에는 들어가지 않아요.'
             : '로그인하지 않아 이 기기에만 저장돼요.'}</small>
-          {!saved && toAccount && rankLine && <p className="wr-rank-impact">{rankLine}</p>}
           {!saved && <button className="wr-primary-button" type="submit">{saving ? '저장 중…' : toAccount ? '계정에 저장' : '이 기기에 저장'}</button>}
         </fieldset>
       </form>
@@ -332,6 +332,8 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
       {saved
         ? <button type="button" className="wr-secondary-button" onClick={() => { reset(); setAutoStart(true); }}>새 러닝 시작</button>
         : <button type="button" className="wr-secondary-button" disabled={saving} onClick={discard}>저장하지 않고 닫기</button>}
+      {/* 속도 그래프는 저장 뒤에 둡니다. 저장 버튼이 화면 두 장 아래로 밀리지 않게. */}
+      <SpeedChart samples={result.speedSamples} averageMps={result.durationSeconds > 0 ? result.distanceMeters / result.durationSeconds : 0} />
     </div>}
   </section>;
 }

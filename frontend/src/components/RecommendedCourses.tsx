@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Route } from "lucide-react";
 import { MapContainer, Polyline, useMap } from "react-leaflet";
-import { saveCustomDemoRoute, type DemoRoutePosition } from "../services/customDemoRoute";
+import { loadCourseAsDemo, type DemoRoutePosition } from "../services/customDemoRoute";
 import { SUYEONG_A_ROUND_TRIP } from "../services/suyeongACourse";
 import { MapTiles } from "./map/MapTiles";
 import { RouteEnds } from "./map/CourseMarker";
@@ -70,8 +70,8 @@ export default function RecommendedCourses({ onStart }: { onStart: () => void })
           <strong>수영강 A 코스</strong>
           <span>APEC나루공원(4km) → 좌수영교 → 과정교 → APEC나루공원</span>
         </div>
-        <button type="button" onClick={() => { saveCustomDemoRoute(roundTripRoute); onStart(); }}>
-          이 경로로 러닝하기
+        <button type="button" onClick={() => { loadCourseAsDemo(roundTripRoute, "수영강 A 코스"); onStart(); }}>
+          이 코스 데모로 미리 달려보기
           <ArrowRight className="wr-icon-inline" />
         </button>
       </div>

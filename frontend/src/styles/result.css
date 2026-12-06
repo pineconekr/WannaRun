@@ -15,8 +15,14 @@
 .wr-claim-copy p.wr-claim-stolen { color: var(--wr-rival-ink); font-weight: 700; }
 .wr-claim-copy .wr-best-chip { display: inline-block; margin-top: 14px; padding: 5px 12px; border-radius: 999px; background: var(--wr-ink); color: var(--wr-surface); font-size: 13px; font-weight: 700; }
 .wr-result > .wr-claim-copy:first-child { border-color: var(--wr-border); background: var(--wr-surface); }
+/* 데모 미리보기: 내 땅이 아니므로 초록(내 땅)을 쓰지 않습니다. 꺼진 면 + 먹색 숫자 + 속 빈 육각형. */
+.wr-claim.is-preview .wr-claim-copy { border-color: var(--wr-border); background: var(--wr-sunk); }
+.wr-claim.is-preview .wr-claim-count { color: var(--wr-ink); }
+.wr-claim.is-preview .wr-claim-count svg { fill: none; stroke: var(--wr-ink); stroke-width: 2.4; }
+.wr-claim.is-preview .wr-hex { fill: var(--wr-ink); stroke: var(--wr-ink); stroke-opacity: .55; }
+.wr-claim.is-preview .wr-hex.is-new { fill-opacity: .16; }
 .wr-claim > .wr-error { margin-bottom: 16px; }
-.wr-rank-impact { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--wr-radius-control); background: var(--wr-tint); color: var(--wr-ink); font-size: 15px; font-weight: 700; }
+.wr-rank-impact { margin: 12px 0 0; padding: 12px 16px; border-radius: var(--wr-radius-control); background: var(--wr-sunk); color: var(--wr-ink); font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
 .wr-success .wr-cells { font-size: 1em; }
 
 /* 결과 지도: 타일이 그려질 때까지 등장 모션을 멈춰 두고, 경로를 그린 뒤 칸이 따라 드러납니다. */

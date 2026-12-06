@@ -125,13 +125,11 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
       <div><strong>Lv.{level}</strong><span>러닝 레벨</span></div>
     </div>
     <p className="wr-muted">출석과 배지는 계정·이 기기 기록을 합쳐요. 저장한 데모도 포함해요.</p>
-    <div className="wr-profile-tabs" role="group" aria-label="프로필 정보">
+    <div className="wr-filters" role="group" aria-label="프로필 정보">
       <button id="profile-tab-attendance" type="button" aria-pressed={profileTab === 'attendance'}
-        aria-controls="profile-panel-attendance" className={profileTab === 'attendance' ? 'is-active' : ''}
-        onClick={() => setProfileTab('attendance')}>출석</button>
+        aria-controls="profile-panel-attendance" onClick={() => setProfileTab('attendance')}>출석</button>
       <button id="profile-tab-badges" type="button" aria-pressed={profileTab === 'badges'}
-        aria-controls="profile-panel-badges" className={profileTab === 'badges' ? 'is-active' : ''}
-        onClick={() => setProfileTab('badges')}>배지</button>
+        aria-controls="profile-panel-badges" onClick={() => setProfileTab('badges')}>배지</button>
     </div>
     <section className="wr-attendance" id="profile-panel-attendance" hidden={profileTab !== 'attendance'} aria-labelledby="profile-tab-attendance">
       <header className="wr-attendance-header">
@@ -237,7 +235,7 @@ export default function ProfileScreen() {
   const displayName = profile?.anonymous ? '익명의 러너' : profile?.nickname || user.username;
   const runs = stats?.run_count ?? 0;
   const tagline = cellCount > 0 || runs > 0
-    ? `영토 ${cellCount.toLocaleString('ko-KR')}칸 · GPS 러닝 ${runs.toLocaleString('ko-KR')}회`
+    ? `영토 ${cellCount.toLocaleString('ko-KR')}칸 · 러닝 ${runs.toLocaleString('ko-KR')}회`
     : '첫 러닝을 기다려요';
   return <section className="wr-account wr-page wr-profile" aria-labelledby="profile-title">
     <h1 id="profile-title">내 프로필</h1>
@@ -249,7 +247,7 @@ export default function ProfileScreen() {
         <p className="wr-muted">{tagline}</p>
       </div>
     </div>
-    <button type="button" className="wr-secondary-button" onClick={() => setEditingProfile(true)} style={{ marginTop: 16 }}>프로필 수정</button>
+    <button type="button" className="wr-link-button" onClick={() => setEditingProfile(true)}>프로필 수정</button>
     {profileError && <p className="wr-error" role="alert">{profileError}</p>}
     {profile && !profile.hideSpecs && <dl className="wr-profile-specs">
       <div><dt>생년월일</dt><dd>{profile.birthday || '미입력'}</dd></div>
@@ -263,10 +261,10 @@ export default function ProfileScreen() {
       {statsError ? <RetryError message={statsError} onRetry={() => setAttempt(value => value + 1)} />
         : stats === null ? <ListSkeleton label="개인 통계를 불러오고 있어요" rows={1} />
         : stats.run_count > 0 ? <div className="wr-personal-stats">
-          <p className="wr-description">계정에 저장한 GPS 러닝 {stats.run_count.toLocaleString('ko-KR')}회를 모두 더했어요.</p>
+          <p className="wr-description">계정에 저장한 러닝 {stats.run_count.toLocaleString('ko-KR')}회(데모 제외)를 모두 더했어요.</p>
           <RunStats digits={1} record={{ distanceMeters: stats.total_distance_m, durationSeconds: stats.total_duration_s }} />
         </div>
-        : <p className="wr-description">아직 집계된 러닝이 없어요. GPS 러닝을 마치고 계정에 저장하면 여기에 쌓여요.</p>}
+        : <p className="wr-description">아직 집계된 러닝이 없어요. 러닝을 마치고 계정에 저장하면 여기에 쌓여요.</p>}
     </section>
     <ProfileActivities key={user.id} userId={user.id} token={token} />
     <ThemeSetting />

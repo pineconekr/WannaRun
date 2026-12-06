@@ -35,3 +35,17 @@ export function announceCustomDemoRouteChange() {
   window.dispatchEvent(new Event(CUSTOM_DEMO_ROUTE_EVENT));
 }
 
+// 홈 코스 카드에서 데모로 불러온 코스 이름. 러닝 화면이 처음 열릴 때(아직 마운트 전일 수 있음) 한 번 꺼내 안내합니다.
+let loadedCourse: string | null = null;
+
+export function loadCourseAsDemo(route: DemoRoutePosition[], name: string) {
+  loadedCourse = name;
+  saveCustomDemoRoute(route);
+}
+
+export function takeLoadedCourse() {
+  const name = loadedCourse;
+  loadedCourse = null;
+  return name;
+}
+

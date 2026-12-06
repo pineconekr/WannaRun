@@ -69,7 +69,7 @@
   transition: background-color .15s;
 }
 .wr-ranking-row:active { background: var(--wr-sunk); }
-.wr-ranking-row.is-self { background: var(--wr-tint); }
+.wr-ranking-row.is-self { background: var(--wr-sunk); }
 .wr-ranking-row[aria-expanded="true"] { background: var(--wr-sunk); }
 .wr-home .wr-ranking-row:focus-visible { outline-offset: -3px; }
 .wr-ranking-person { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
@@ -90,7 +90,7 @@
 .wr-runner-area > .wr-muted { margin: 8px 0 0; }
 .wr-runner-area > .wr-notice { margin-top: 8px; background: var(--wr-surface); }
 .wr-area-pin { display: grid; place-items: center; }
-.wr-area-pin > span { width: 18px; height: 18px; border: 3px solid var(--wr-surface); border-radius: 50%; background: var(--wr-accent); box-shadow: var(--wr-float); }
+.wr-area-pin > span { width: 18px; height: 18px; border: 3px solid var(--wr-surface); border-radius: 50%; background: var(--wr-rival); box-shadow: var(--wr-float); }
 .wr-area-pin.is-m > span { width: 22px; height: 22px; }
 .wr-area-pin.is-l > span { width: 28px; height: 28px; }
 .wr-area-cluster { display: grid; place-items: center; border: 3px solid var(--wr-surface); border-radius: 50%; background: var(--wr-ink); box-shadow: var(--wr-float); color: var(--wr-surface); font-family: var(--wr-font-num); font-size: 18px; font-weight: 800; }

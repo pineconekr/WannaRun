@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo } from 'react';
 
 type SpeedSample = { elapsed_s: number; mps: number };
 type Props = {
@@ -35,7 +35,8 @@ function elapsedLabel(seconds: number) {
 
 export function SpeedChart({ samples, averageMps, label = '속도 변화' }: Props) {
   const id = useId();
-  const [unit, setUnit] = useState<'km/h' | 'm/s'>('km/h');
+  // 러너에게 m/s는 쓸모없는 선택지라 km/h 하나로 보여줍니다.
+  const unit = 'km/h';
   const data = useMemo(() => {
     const valid = samples.filter(sample => Number.isFinite(sample.elapsed_s) && sample.elapsed_s >= 0 && Number.isFinite(sample.mps) && sample.mps >= 0)
       .sort((a, b) => a.elapsed_s - b.elapsed_s);
@@ -45,7 +46,7 @@ export function SpeedChart({ samples, averageMps, label = '속도 변화' }: Pro
     return { count: valid.length, maximum, mean: valid.length ? sum / valid.length : 0,
       lastTime: valid.length ? valid[valid.length - 1].elapsed_s : 0, points: thinSamples(valid, 600) };
   }, [samples, samples.length]);
-  const multiplier = unit === 'km/h' ? 3.6 : 1;
+  const multiplier = 3.6;
   const maxTime = Math.max(1, data.lastTime);
   const maxSpeed = Math.max(1, data.maximum * multiplier * 1.1);
   const x = (time: number) => 48 + time / maxTime * 314;
@@ -57,9 +58,6 @@ export function SpeedChart({ samples, averageMps, label = '속도 변화' }: Pro
 
   return <figure className="wr-speed-chart" aria-labelledby={`${id}-heading`}>
     <figcaption id={`${id}-heading`}>{label} ({unit})</figcaption>
-    {data.count > 0 && <div className="wr-filters" role="group" aria-label="속도 단위">
-      {(['km/h', 'm/s'] as const).map(value => <button type="button" key={value} aria-pressed={unit === value} onClick={() => setUnit(value)}>{value}</button>)}
-    </div>}
     {data.count === 0 ? <p className="wr-muted">속도를 기록하지 않은 러닝이라 그래프가 없어요.</p> : <>
       <svg viewBox="0 0 384 216" role="img" aria-labelledby={`${id}-title ${id}-description`}>
         <title id={`${id}-title`}>{label} ({unit})</title>

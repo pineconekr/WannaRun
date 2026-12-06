@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../components/AuthProvider';
 import { authRequest } from '../services/auth';
 import { RankingItem } from '../components/RankingItem';
-import { ListSkeleton, RetryError } from '../components/ui';
+import { CellCount, ListSkeleton, RetryError } from '../components/ui';
 import { formatGap, formatHoursMinutes } from '../services/format';
 
 type Period = 'all' | 'week' | 'month';
@@ -56,7 +56,7 @@ function territoryMeta(entry: TerritoryEntry, entries: TerritoryEntry[], self: b
 }
 
 function cellsValue(cells: number) {
-  return <>{cells.toLocaleString('ko-KR')}<small>칸</small></>;
+  return <CellCount value={cells} />;
 }
 
 export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) {
@@ -119,7 +119,7 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
           </>
         : result.entries.length === 0 ? <p className="wr-description" role="status">{period === 'all' ? '아직 랭킹에 오른 러너가 없어요.' : `${periodLabel} 달린 러너가 아직 없어요.`} 첫 기록의 주인공이 되어 보세요.</p>
         : <>
-          <p className="wr-muted" role="status">GPS 거리 합계 · {result.entries.length.toLocaleString('ko-KR')}명</p>
+          <p className="wr-muted" role="status">달린 거리 합계 · {result.entries.length.toLocaleString('ko-KR')}명</p>
           <ol className="wr-ranking-list" aria-label={`${periodLabel} 거리 랭킹`}>
             {result.entries.map(entry => {
               const self = entry.user_id === user?.id;
@@ -127,7 +127,7 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
                 open={openRunner === entry.user_id} onToggle={() => toggle(entry.user_id)} />;
             })}
           </ol>
-          {!selfListed && <p className="wr-muted wr-ranking-footer">나는 아직 순위에 없어요 · GPS로 한 번 달리면 올라가요</p>}
+          {!selfListed && <p className="wr-muted wr-ranking-footer">나는 아직 순위에 없어요 · 한 번 달리면 올라가요</p>}
         </>}
     </>}
   </section>;

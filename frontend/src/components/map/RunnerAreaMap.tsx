@@ -62,7 +62,7 @@ export default function RunnerAreaMap({ userId, username }: { userId: string; us
 
   if (error) return <div className="wr-error" role="alert">{error}<button type="button" className="wr-secondary-button" onClick={() => setAttempt(value => value + 1)}>다시 불러오기</button></div>;
   if (areas === null) return <p className="wr-notice" role="status">{username}님의 활동 지역을 불러오고 있어요…</p>;
-  if (areas.length === 0) return <p className="wr-description">{username}님은 아직 GPS로 달린 지역이 없어요.</p>;
+  if (areas.length === 0) return <p className="wr-description">{username}님은 아직 달린 지역이 없어요.</p>;
   return <>
     <div className="wr-territory-map wr-area-map" role="group" aria-label={`${username}님의 활동 지역 지도, ${areas.length}곳`}>
       <MapContainer center={DEFAULT_CENTER} zoom={12} maxZoom={MAX_ZOOM} attributionControl={false} zoomControl={false}
@@ -71,6 +71,6 @@ export default function RunnerAreaMap({ userId, username }: { userId: string; us
         <AreaClusters areas={areas} />
       </MapContainer>
     </div>
-    <p className="wr-muted">경로 대신 약 2km 범위로만 보여줘요. 묶인 숫자는 지역 수예요.</p>
+    <p className="wr-muted">경로 대신 약 2km 범위로만 보여줘요. 원 안의 숫자는 그 근처에서 달린 동네 수예요.</p>
   </>;
 }

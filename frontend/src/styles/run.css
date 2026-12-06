@@ -2,6 +2,7 @@
 .wr-running-map { margin-top: 16px; }
 .wr-map-card { position: relative; overflow: hidden; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-map-ground); }
 .wr-tracker-map { width: 100%; height: clamp(280px, 44dvh, 400px); isolation: isolate; }
+.wr-run-map { scroll-margin-top: 12px; }
 .wr-map-toggle {
   position: absolute;
   z-index: 1000;
@@ -25,7 +26,8 @@
 .wr-map-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .wr-map-toggle[aria-pressed="true"] { color: var(--wr-claim-ink); }
 .wr-map-toggle[aria-pressed="true"] svg { fill: var(--wr-claim); stroke: var(--wr-claim); }
-.wr-map-undo { right: auto; left: 12px; color: var(--wr-ink); }
+/* 경로 지정 중 되돌리기: 왼쪽 위 확대 버튼을 가리지 않도록 왼쪽 아래(출처 표시는 오른쪽 아래). */
+.wr-map-undo { top: auto; right: auto; bottom: 12px; left: 12px; color: var(--wr-ink); }
 .wr-map-undo:disabled { color: var(--wr-muted); transform: none; background: var(--wr-surface); }
 .wr-accuracy { fill: var(--wr-ink); fill-opacity: .08; stroke: var(--wr-ink); stroke-opacity: .3; stroke-width: 1; }
 
@@ -118,6 +120,8 @@
 .wr-live-distance small { font-size: 22px; }
 .wr-live-claim dd { color: var(--wr-night-claim); }
 .wr-live-claim dd.is-zero { color: var(--wr-night-muted); }
+/* 계정 데모: 내 땅이 되지 않으므로 초록(내 땅) 대신 계기판 글자색. */
+.wr-live-claim.is-preview dd:not(.is-zero) { color: var(--wr-night-text); }
 .wr-live-claim dd.is-up { transform-origin: 0 80%; animation: wr-tick .32s var(--wr-ease); }
 @keyframes wr-tick { from { transform: scale(1.22); } }
 .wr-live-claim dd.wr-live-stolen { margin-top: 2px; color: var(--wr-night-muted); font-size: 13px; font-weight: 600; letter-spacing: 0; }

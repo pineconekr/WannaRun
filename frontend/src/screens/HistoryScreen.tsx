@@ -49,7 +49,9 @@ function RecordEdit({ item, onSave, onDelete }: { item: Item } & Actions) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (confirmDelete) return <>
     <InlineConfirm tone="danger" cancelLabel="취소" confirmLabel={busy ? '삭제 중…' : '기록 삭제'}
-      message={`‘${item.title}’ 기록을 삭제할까요? 되돌릴 수 없어요. 이 러닝으로 차지한 영토는 그대로 남아요.`}
+      message={`‘${item.title}’ 기록을 삭제할까요? 되돌릴 수 없어요. ${item.deviceOnly ? '이 기기의 영토는 그대로 남아요.'
+        : item.source === 'gps' ? '이 러닝으로 얻은 칸은 내 영토에서 빠지고, 다른 러너에게서 빼앗았던 칸은 그 러너에게 돌아가요.'
+        : '이 기록은 영토와 관계없어서 영토는 그대로예요.'}`}
       onCancel={() => { setConfirmDelete(false); setError(''); }}
       onConfirm={async () => {
         if (busy) return;
@@ -262,7 +264,7 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
     {loading && <ListSkeleton label="기록을 불러오고 있어요" rows={4} />}
     {!loading && !serverError && !error && items.length === 0 && <div className="wr-empty" role="status">
       <p className="wr-description">아직 기록이 없어요. 첫 러닝을 마치면 경로·페이스·차지한 칸이 여기에 남아요.</p>
-      {onStart && <button type="button" className="wr-primary-button" onClick={onStart}>GPS 러닝 시작</button>}
+      {onStart && <button type="button" className="wr-primary-button" onClick={onStart}>러닝 시작</button>}
     </div>}
     {shown.map(item => <RecordCard key={item.key} item={item} onSave={meta => rename(item, meta)} onDelete={() => remove(item)} />)}
   </section>;

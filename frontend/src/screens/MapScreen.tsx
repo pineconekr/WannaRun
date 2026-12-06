@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RunMap from '../components/map/RunMap';
 import { LiveClock } from '../components/LiveClock';
-import { SpeedChart } from '../components/SpeedChart';
 import { CourseMark, InlineConfirm } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import type { RankingEntry } from '../components/RankingItem';
@@ -14,7 +13,7 @@ import { nativeTracking, previewLocation, watchLocation, type LocationPosition }
 import { MAX_ACCURACY_M, RunningSession, createRoutePlayer, distanceBetween, type RunResult } from '../services/tracking';
 import { clock, pace, readActiveRun, storeActiveRun } from '../services/runRecords';
 import { cellsAlong, claimTerritory, useRivalTerritory, useTerritory, type Claim, type Territory } from '../services/territory';
-import { CUSTOM_DEMO_ROUTE_EVENT, readCustomDemoRoute, saveCustomDemoRoute } from '../services/customDemoRoute';
+import { CUSTOM_DEMO_ROUTE_EVENT, readCustomDemoRoute, saveCustomDemoRoute, takeLoadedCourse } from '../services/customDemoRoute';
 import { SUYEONG_A_ROUND_TRIP } from '../services/suyeongACourse';
 export type { RunResult } from '../services/tracking';
 
@@ -66,6 +65,8 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     return saved.length > 1 ? saved : SUYEONG_A_ROUND_TRIP;
   });
   const [selecting, setSelecting] = useState(false);
+  // 데모 패널이 열렸을 때만 계획 경로(주황 점선)를 지도에 그립니다. 닫혀 있으면 GPS 러닝이 따라갈 코스로 오해합니다.
+  const [demoOpen, setDemoOpen] = useState(false);
   const [preview, setPreview] = useState<Preview>({ kind: 'idle' });
   // 준비 화면에서 미리보기 문구보다 먼저 알려야 할 일(권한 거부, 경로 저장 실패 등).
   const [readyNote, setReadyNote] = useState('');
@@ -153,7 +154,13 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     setChase(next);
   }
 
-  useEffect(() => { if (visible) render(value => value + 1); }, [visible]);
+  useEffect(() => {
+    if (!visible) return;
+    render(value => value + 1);
+    // 홈 코스 카드에서 코스를 불러왔으면 데모 패널을 펼치고 무엇이 바뀌었는지 알립니다.
+    const course = takeLoadedCourse();
+    if (course) { setDemoOpen(true); setReadyNote(`${course}를 데모 경로로 불러왔어요. 아래 데모 달리기 시작을 누르면 재생해요.`); }
+  }, [visible]);
   useEffect(() => {
     const updateRoute = () => setRoute(readCustomDemoRoute());
     window.addEventListener(CUSTOM_DEMO_ROUTE_EVENT, updateRoute);
@@ -214,11 +221,13 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   }, [active, visible, run]);
 
   // 새 칸을 지날 때마다 진동하고, 바깥(홈 HUD 등)에 지금까지 새 칸 수를 알립니다.
+  // 계정의 데모 러닝은 영토가 되지 않으므로 HUD에 더하지 않습니다(결과 화면과 같은 말).
+  const previewOnly = Boolean(token) && run?.source === 'demo';
   useEffect(() => {
     if (freshCount > lastFresh.current) haptic(HAPTIC.newCell, 2000);
     lastFresh.current = freshCount;
-    onLiveClaim?.(freshCount);
-  }, [freshCount]);
+    onLiveClaim?.(previewOnly ? 0 : freshCount);
+  }, [freshCount, previewOnly]);
 
   // GPS 위치가 10초 넘게 오지 않으면 알립니다.
   useEffect(() => {
@@ -258,6 +267,13 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   }
   const pickPoint = useCallback((p: Position) => saveRoute([...route, p]), [route]);
   const undoPoint = useCallback(() => saveRoute(route.slice(0, -1)), [route]);
+
+  // 경로를 찍기 시작하면 지도를 화면 위쪽에 맞춰, 지도와 완료·달리기 버튼이 한 화면에 들어오게 합니다.
+  const trackerRef = useRef<HTMLDivElement>(null);
+  function toggleSelecting(next: boolean) {
+    setSelecting(next);
+    if (next) trackerRef.current?.querySelector('.wr-run-map')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   const toggleTerritory = useCallback(() => setShowTerritory(value => !value), []);
 
   /** 새로 들어온 점만 칸으로 바꿔 지금까지의 칸에 더합니다. */
@@ -412,7 +428,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     if (active || route.length < 2) return;
     const current = new RunningSession('demo');
     simulatedClock.current = current.started;
-    beginSession(current, '데모 재생 중 · 랭킹에는 들어가지 않아요.');
+    beginSession(current, token ? '데모라 랭킹과 내 영토에는 들어가지 않아요.' : '데모 재생 중 · 랭킹에는 들어가지 않아요.');
     const nextPoint = createRoutePlayer(route);
     let previous: Position | null = null;
     const tick = () => {
@@ -457,6 +473,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const livePace = currentSpeed >= MIN_PACE_SPEED_MPS ? pace({ distanceMeters: currentSpeed, durationSeconds: 1 }) : '—';
   const here = active && position.current ? Object.keys(cellsAlong([[position.current]]))[0] : null;
   const liveLabel = phase === 'paused' ? '일시정지' : searching ? '위치 찾는 중'
+    : previewOnly ? '데모 재생 중 · 지나간 칸 미리보기'
     : here && here in territory ? '내 땅 위를 달리는 중'
     : here && here in rivals ? '다른 러너의 땅을 빼앗는 중' : '새 땅 개척 중';
   const nowFor = run?.source === 'demo' ? () => simulatedClock.current : Date.now;
@@ -464,23 +481,25 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     : preview.kind === 'fix' ? preview.position : null;
   const target = chase?.targets[0];
   const demoHint = route.length === 0 ? '지도를 눌러 출발점을 찍어 주세요.'
-    : route.length === 1 ? '다음 지점을 하나 더 찍어 주세요.' : `${route.length}곳 찍었어요. 더 찍거나 바로 달려 보세요.`;
+    : route.length === 1 ? '다음 지점을 하나 더 찍어 주세요.' : `경로 지점 ${route.length}곳 · 더 찍거나 바로 달려 보세요.`;
   const confirm = distance < 100
     ? { message: `아직 ${formatKm(distance, 2)}km예요. 지금 끝내면 기록할 거리가 거의 없어요.`, confirmLabel: '그래도 끝내기' }
-    : { message: liveFresh.length > 0 ? `지금 끝내면 +${liveFresh.length.toLocaleString('ko-KR')}칸이 내 땅이 돼요.` : '러닝을 끝내고 결과를 볼까요?', confirmLabel: '끝내고 결과 보기' };
+    : { message: liveFresh.length === 0 ? '러닝을 끝내고 결과를 볼까요?'
+      : previewOnly ? `끝내고 지나간 ${liveFresh.length.toLocaleString('ko-KR')}칸을 볼까요? 데모라 내 땅은 그대로예요.`
+      : `지금 끝내면 +${liveFresh.length.toLocaleString('ko-KR')}칸이 내 땅이 돼요.`, confirmLabel: '끝내고 결과 보기' };
 
   const liveClass = ['wr-live', phase === 'paused' && 'is-paused', searching && 'is-searching', stale && phase === 'running' && 'is-stale'].filter(Boolean).join(' ');
 
-  return <div className="wr-tracker">
+  return <div className="wr-tracker" ref={trackerRef}>
     {active && run && <section ref={liveRef} className={liveClass} aria-label="실시간 러닝">
       <p className="wr-live-status"><span className="wr-live-dot" aria-hidden="true" />{liveLabel}</p>
       <dl className="wr-live-stats">
         <div className="wr-live-distance"><dt>거리</dt><dd>{formatKm(distance, 2)}<small>km</small></dd></div>
         <div><dt>시간</dt><dd><LiveClock run={run} now={nowFor} /></dd></div>
         <div><dt>현재 페이스</dt><dd>{livePace}<small>/km</small></dd></div>
-        <div className="wr-live-claim"><dt>새 영토</dt>
-          <dd key={liveFresh.length} className={liveFresh.length ? 'is-up' : 'is-zero'}>+{liveFresh.length.toLocaleString('ko-KR')}<small>칸</small></dd>
-          {liveStolen > 0 && <dd className="wr-live-stolen">빼앗음 {liveStolen.toLocaleString('ko-KR')}</dd>}
+        <div className={previewOnly ? 'wr-live-claim is-preview' : 'wr-live-claim'}><dt>{previewOnly ? '지나간 칸' : '새 영토'}</dt>
+          <dd key={liveFresh.length} className={liveFresh.length ? 'is-up' : 'is-zero'}>{previewOnly ? '' : '+'}{liveFresh.length.toLocaleString('ko-KR')}<small>칸</small></dd>
+          {liveStolen > 0 && !previewOnly && <dd className="wr-live-stolen">빼앗음 {liveStolen.toLocaleString('ko-KR')}</dd>}
         </div>
       </dl>
       {chase && <div className="wr-chase">
@@ -509,29 +528,29 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       </div>}
     </section>}
     <RunMap cells={mapCells} fresh={active ? liveFresh : undefined} showTerritory={showTerritory} onToggleTerritory={toggleTerritory}
-      route={route} showPlan={!active} showWaypoints={!active || run?.source === 'demo'}
+      route={route} showPlan={!active && (demoOpen || selecting)} showWaypoints={(!active && demoOpen) || run?.source === 'demo'}
       selecting={selecting} onPick={pickPoint} onUndo={undoPoint} segments={pathSegments}
       position={mapPosition} accuracy={!active && preview.kind === 'fix' ? preview.accuracy : null}
       smooth={run?.source !== 'demo'} />
     {!active && <>
       <p className="wr-status" role="status">{readyNote || previewCopy(preview)}</p>
-      <button className="wr-primary-button wr-start-button" onClick={startGps}>
-        GPS 러닝 시작
+      {/* 경로를 찍는 동안에는 지도와 데모 조작부만 남기고, 데모 패널이 열려 있으면 러닝 시작을 보조 무게로 낮춥니다. */}
+      {!selecting && <button className={`${demoOpen ? 'wr-secondary-button' : 'wr-primary-button'} wr-start-button`} onClick={startGps}>
+        러닝 시작
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" /></svg>
-      </button>
-      <details className="wr-demo" onToggle={event => { if (!event.currentTarget.open) setSelecting(false); }}>
+      </button>}
+      <details className="wr-demo" open={demoOpen} onToggle={event => { const open = event.currentTarget.open; setDemoOpen(open); if (!open) setSelecting(false); }}>
         <summary>데모 경로로 미리 달려보기</summary>
-        <p className="wr-muted">지도에 두 곳 이상 찍으면 걷는 속도로 경로를 재생해요. 데모는 랭킹에서 제외돼요.</p>
+        <p className="wr-muted">지도에 두 곳 이상 찍으면 걷는 속도로 경로를 재생해요. {token ? '데모는 랭킹과 내 영토에 들어가지 않아요.' : '데모는 랭킹에 들어가지 않아요.'}</p>
         {selecting && <p className="wr-demo-hint" role="status">{demoHint}</p>}
         <div className="wr-actions">
           {selecting && route.length >= 2 && <button className="wr-primary-button" onClick={startDemo}>이 경로로 데모 달리기</button>}
-          <button className="wr-secondary-button" aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>{selecting ? '경로 지정 완료' : '지도에서 경로 지정'}</button>
+          <button className="wr-secondary-button" aria-pressed={selecting} onClick={() => toggleSelecting(!selecting)}>{selecting ? '경로 지정 완료' : '지도에서 경로 지정'}</button>
           {!selecting && <button className="wr-secondary-button" disabled={route.length < 2} onClick={startDemo}>데모 달리기 시작</button>}
           {route.length > 0 && <button className="wr-secondary-button" onClick={() => saveRoute([])}>경로 지우기</button>}
         </div>
       </details>
     </>}
-    {active && visible && run && run.samples.length > 0 && <SpeedChart samples={run.samples} />}
     <p className="wr-footnote">{nativeTracking ? '위치·알림 권한을 허용하면 화면을 꺼도 계속 기록해요. 앱을 완전히 종료하면 기록이 멈춰요.' : '웹에서는 화면이 꺼지면 기록이 멈춰요. 화면을 끄고 달리려면 Android 앱을 써 주세요.'}</p>
   </div>;
 }

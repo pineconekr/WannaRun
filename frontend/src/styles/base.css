@@ -221,8 +221,8 @@
 .wr-home .leaflet-container { background: var(--wr-map-ground); font-family: var(--wr-font); }
 /* 바탕 타일은 채도를 낮춰 영토(초록·보라)와 코스(주황)가 지도의 원래 색보다 앞에 오게 합니다. 칸·경로·마커는 다른 판이라 영향이 없습니다. */
 .wr-home .leaflet-tile-pane { filter: saturate(.35) contrast(.92) brightness(1.04); }
-/* 어두운 테마에서는 밝은 타일이 화면을 밝히지 않도록 명도를 뒤집습니다(색상은 되돌려 바다는 푸른색 유지). */
-:root[data-theme="dark"] .wr-home .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(.35) brightness(.9) contrast(.9); }
+/* 어두운 테마에서는 밝은 타일이 화면을 밝히지 않도록 명도를 뒤집고 무채색으로(보라빛이 남의 땅 색과 섞이지 않게). */
+:root[data-theme="dark"] .wr-home .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0) brightness(.9) contrast(.9); }
 .wr-home .leaflet-bar { overflow: hidden; border: 1px solid var(--wr-border); border-radius: var(--wr-radius-control); box-shadow: var(--wr-float); }
 .wr-home .leaflet-bar a { width: 44px; height: 44px; background: var(--wr-surface); color: var(--wr-ink); font: 600 22px/44px var(--wr-font); }
 .wr-home .leaflet-bar a:hover { background: var(--wr-sunk); }
@@ -234,10 +234,11 @@
 .wr-home .leaflet-popup-content { margin: 10px 14px; font-size: 14px; font-weight: 600; }
 
 .wr-hex { fill: var(--wr-claim); fill-opacity: .36; stroke: var(--wr-claim-ink); stroke-opacity: .7; stroke-width: 1.2; }
-.wr-hex.is-rival { fill: var(--wr-rival); fill-opacity: .24; stroke: var(--wr-rival-ink); stroke-opacity: .5; stroke-width: 1; }
+/* 남의 칸은 길 이름을 덮지 않도록 옅게. 내 칸(초록)이 늘 앞에 보입니다. */
+.wr-hex.is-rival { fill: var(--wr-rival); fill-opacity: .14; stroke: var(--wr-rival-ink); stroke-opacity: .4; stroke-width: 1; }
 /* 멀리 보면(is-far, 확대 15 미만) 칸이 몇 픽셀뿐이라 테두리를 빼고 면만 칠해 덩어리로 읽히게 하고, 계획 경로의 경유지 점도 숨깁니다. */
 .leaflet-container.is-far .wr-hex { stroke: none; fill-opacity: .5; }
-.leaflet-container.is-far .wr-hex.is-rival { fill-opacity: .22; }
+.leaflet-container.is-far .wr-hex.is-rival { fill-opacity: .16; }
 .leaflet-container.is-far .wr-waypoint { display: none; }
 .wr-hex.is-new {
   fill-opacity: .72;

@@ -34,7 +34,7 @@
 .wr-recommended-course-heading h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
 .wr-recommended-course-heading > div > span,
 .wr-recommended-course-footer > div > span { display: block; margin-top: 4px; color: var(--wr-muted); font-size: 13px; }
-.wr-course-tag { flex: none; padding: 4px 10px; border: 1.5px solid var(--wr-accent); border-radius: 999px; color: var(--wr-accent-ink); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wr-course-tag { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--wr-ink); color: var(--wr-surface); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wr-recommended-course-map { height: 220px; border-block: 1px solid var(--wr-border); background: var(--wr-map-ground); }
 .wr-recommended-course-footer { align-items: stretch; flex-direction: column; }
 .wr-recommended-course-footer strong { font-size: 16px; }

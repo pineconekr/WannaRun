@@ -94,7 +94,7 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
   const describedBy = (...ids: (string | false)[]) => ids.filter(Boolean).join(' ') || undefined;
   const title = signup ? '함께 달려볼까요?' : onGuest ? '달린 길이 내 땅이 돼요' : '로그인하고 랭킹에 올라가요';
   const description = signup ? '아이디로 나만의 러닝 계정을 만들어 보세요.'
-    : onGuest ? 'GPS로 달리면 지나간 길 주변 육각형 칸을 차지해요. 이번 주 거리로 이웃 러너와 순위도 겨뤄요.'
+    : onGuest ? '달리면 지나간 길 주변 육각형 칸을 차지해요. 이번 주 거리로 이웃 러너와 순위도 겨뤄요.'
     : '계정이 있으면 기록이 계정에 남고 이번 주 랭킹에 올라가요.';
 
   return <section className="wr-account" aria-labelledby="auth-title">
