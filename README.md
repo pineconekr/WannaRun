@@ -24,7 +24,7 @@
 ## 땅따먹기(영토)
 
 - 칸은 [H3](https://h3geo.org) 해상도 10 육각형(변 약 76m)입니다. 로그인하면 영토는 서버에 저장되고, 로그인 없이 둘러볼 때만 이 브라우저에 저장됩니다(게스트는 경쟁하지 않음).
-- 칸마다 주인은 한 명(`territory_owners`)입니다. 그 칸을 지나간 가장 최근 러닝(시작 시각, 같으면 러닝 ID가 큰 쪽)의 주인이 가지므로, 다른 러너가 더 늦게 지나가면 빼앗깁니다. 늦게 올린 옛 러닝은 그 뒤에 달린 사람의 칸을 빼앗지 못합니다. GPS·데모 러닝 모두 해당하고 legacy·50m 미만 러닝은 제외합니다.
+- 칸마다 주인은 한 명(`territory_owners`)입니다. 그 칸을 지나간 가장 최근 러닝(시작 시각, 같으면 러닝 ID가 큰 쪽)의 주인이 가지므로, 다른 러너가 더 늦게 지나가면 빼앗깁니다. 늦게 올린 옛 러닝은 그 뒤에 달린 사람의 칸을 빼앗지 못합니다. GPS 러닝만 해당하고 데모(지도에 찍은 경로 재생)·legacy·50m 미만 러닝은 제외합니다. 러닝 기록을 지우면 그 러닝이 빼앗은 칸은 이전 주인에게 돌아갑니다.
 - `territory_cells`는 사용자별 "지나간 칸" 기록이라 빼앗겨도 남고, 빼앗긴 칸 수(`lost`)를 세는 데 씁니다. 칸별 주인 이력은 따로 남기지 않습니다.
 - 러닝을 계정에 저장(`POST /api/runs`)하면 서버가 같은 트랜잭션에서 칸을 계산해 주인을 정합니다. 내 영토는 `GET /api/users/me/territory`(지금 가진 칸과 `lost`)입니다.
 - `DELETE /api/users/me/territory`는 내가 가진 칸을 주인 없는 빈 칸으로 만들고 지나간 칸 기록도 지웁니다(러닝 기록은 유지). 지운 시각보다 먼저 시작한 러닝은 다시 영토가 되지 않습니다.
@@ -58,14 +58,22 @@ npm.cmd run dev
 http://localhost:5173 접속.
 개발·배포 모두 공유 Neon DB를 사용합니다. `backend/.env.example`을 `backend/.env`로 복사해 `DATABASE_URL`(`postgresql+psycopg://...`)을 설정해야 API가 동작합니다.
 
-시연용 데모 러너 7명과 GPS 기록(최근 5주)을 넣거나 지우기:
+### 시연 사이트
+
+시연용 데이터는 실서비스와 섞지 않고 따로 둡니다.
+
+- DB: Neon 프로젝트 `wannarun`의 `demo` 브랜치(실서비스는 `production` 브랜치).
+- 배포: Vercel 프로젝트 `wannarun-demo`(같은 저장소, `main` 푸시 때 함께 배포). 환경 변수 `DATABASE_URL`은 demo 브랜치, `VITE_DEMO_LOGIN`(`아이디:비밀번호`)을 넣으면 로그인 화면에 "시연 계정으로 로그인" 버튼과 머리글에 "시연" 표시가 나옵니다. 실서비스에는 `VITE_DEMO_LOGIN`을 넣지 않습니다.
+
+데모 러너 15명과 GPS 기록(최근 5주)을 demo 브랜치에 다시 채우거나 지우기(`DATABASE_URL`을 demo 브랜치 주소로 두고):
 
 ```powershell
+uv run python -m backend.migrate
 uv run python -m backend.seed_demo --password <8자 이상> --yes
 uv run python -m backend.seed_demo --remove --yes
 ```
 
-`--yes`가 없으면 대상 DB만 출력하고 종료합니다. 데모 기록은 랭킹에 실제 기록처럼 집계되므로 공유 DB에 넣을 때 주의하세요.
+`--yes`가 없으면 대상 DB만 출력하고 종료합니다. 데모 기록은 랭킹·영토에 실제 기록처럼 집계되므로 실서비스 DB에는 넣지 마세요.
 
 ## API
 

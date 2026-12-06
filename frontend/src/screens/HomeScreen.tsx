@@ -11,6 +11,7 @@ import BusanEventsScreen from "./BusanEventsScreen";
 import BottomNavigation from "../components/BottomNavigation";
 import type { NavigationTab } from "../components/BottomNavigation";
 import { CellCount, FlagMark } from "../components/ui";
+import { DEMO_LOGIN } from "../services/demoSite";
 import HomeTab, { type RunStatus } from "./HomeTab";
 import { useTerritory } from "../services/territory";
 import { hasUnfinishedRun } from "../services/runRecords";
@@ -91,7 +92,7 @@ export default function HomeScreen() {
               setActiveTab("home");
             }}
           >
-            <FlagMark /><span>WannaRun</span>
+            <FlagMark /><span>WannaRun</span>{DEMO_LOGIN && <span className="wr-demo-tag">시연</span>}
           </a>
           <button type="button" className="wr-hud" onClick={() => { setActiveTab("home"); setScrollToTerritory(true); }}>
             <span className="wr-sr">내 영토 보기: </span>

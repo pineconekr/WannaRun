@@ -28,6 +28,9 @@
 .wr-flag .wr-flag-dark { fill: var(--wr-accent); }
 .wr-flag .wr-flag-edge { fill: none; stroke: var(--wr-ink); stroke-width: 1.5; }
 
+/* 시연용 사이트 표시 */
+.wr-logo .wr-demo-tag { padding: 1px 8px; border-radius: 999px; background: var(--wr-ink); color: var(--wr-surface); font-size: 12px; font-weight: 700; letter-spacing: 0; }
+
 .wr-hud {
   display: inline-flex;
   align-items: center;

@@ -4,6 +4,7 @@ import ProfileSetupScreen from './ProfileSetupScreen';
 import { saveProfile, type RunnerProfile } from '../services/profile';
 import { ApiError, authRequest, type User } from '../services/auth';
 import { TerritoryRules } from '../components/ui';
+import { DEMO_LOGIN } from '../services/demoSite';
 
 type FieldErrors = { username?: string; password?: string; confirm?: string };
 
@@ -62,6 +63,14 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
     finally { setBusy(false); }
   }
 
+  async function loginAsDemo() {
+    if (busy || !DEMO_LOGIN) return;
+    setBusy(true); setError('');
+    try { await login(DEMO_LOGIN.username, DEMO_LOGIN.password); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : '다시 시도해 주세요.'); }
+    finally { setBusy(false); }
+  }
+
   /** 계정은 이미 만들어졌습니다. 프로필(건너뛰면 null)을 이 기기에 남기고 로그인합니다. */
   async function completeSignup(profile: RunnerProfile | null) {
     if (busy || !createdId) return;
@@ -98,6 +107,12 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
         <small id="guest-note">기록과 영토는 이 기기에만 저장돼요</small>
       </div>
     </>}
+    {DEMO_LOGIN && !signup && <div className="wr-notice wr-demo-login">
+      <p>시연용 사이트예요. 기록·랭킹·영토는 실제 서비스와 따로 저장돼요.</p>
+      <button type="button" className="wr-primary-button" disabled={busy} onClick={() => void loginAsDemo()}>
+        시연 계정으로 로그인 · {DEMO_LOGIN.username}
+      </button>
+    </div>}
     <form onSubmit={submit} className="wr-form" noValidate>
       <fieldset disabled={busy}>
         <label htmlFor="auth-username">아이디</label>

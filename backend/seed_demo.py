@@ -1,13 +1,13 @@
 """시연용 데모 러너와 GPS 러닝 기록을 넣거나 지웁니다.
 
-Neon:         DATABASE_URL 설정 후 uv run python -m backend.seed_demo --yes
-제거:         같은 명령에 --remove
+시연 사이트(Neon demo 브랜치):  DATABASE_URL을 demo 브랜치로 두고
+                               uv run python -m backend.seed_demo --yes --password <시연 비밀번호>
+제거:                          같은 명령에 --remove
 
 데모 러너는 아래 DEMO_RUNNERS 아이디로만 만들고 지웁니다. 다른 계정은 건드리지 않습니다.
 다시 실행하면 데모 러너의 기록만 오늘 기준으로 새로 만듭니다(중복 없음).
-기록은 source='gps'라서 랭킹·개인 통계에 실제 기록처럼 집계됩니다.
-데모 러너의 러닝도 영토 칸을 차지하므로, 실제 사용자의 칸을 빼앗을 수 있습니다.
-운영 DB에 넣으면 실제 사용자 랭킹에 섞이므로 Neon 시연용 브랜치를 권장합니다.
+기록은 source='gps'라서 랭킹·개인 통계에 실제 기록처럼 집계되고 영토 칸도 차지합니다.
+실서비스(production 브랜치)에 넣으면 실제 사용자 랭킹·영토에 섞이므로 demo 브랜치에만 넣습니다.
 """
 
 import argparse
@@ -33,16 +33,27 @@ DEMO_RUNNERS = (
     ("demo_apec_naru", 380, 5, 4.5),
     ("demo_haeundae_walk", 420, 6, 3.5),
     ("demo_first_10k", 400, 4, 3.0),
+    ("demo_gwangan_bridge", 290, 7, 10.0),
+    ("demo_namcheon_dawn", 315, 8, 7.0),
+    ("demo_suyeong_crew", 325, 9, 6.0),
+    ("demo_daeyeon_park", 355, 6, 5.5),
+    ("demo_millak_pier", 350, 6, 5.0),
+    ("demo_centum_lunch", 370, 5, 4.0),
+    ("demo_mangmi_slow", 440, 5, 3.0),
+    ("demo_weekend_long", 340, 3, 14.0),
 )
 DEMO_USERNAMES = tuple(runner[0] for runner in DEMO_RUNNERS)
 
-# 수영강·광안리 일대 출발점 [위도, 경도]
+# 수영강·광안리·남천·센텀·망미 일대 출발점 [위도, 경도]
 STARTS = (
     (35.1688, 129.1258),
     (35.1532, 129.1187),
     (35.1555, 129.1310),
     (35.1690, 129.1310),
     (35.1730, 129.1250),
+    (35.1430, 129.1160),
+    (35.1745, 129.1080),
+    (35.1640, 129.1360),
 )
 TITLES = ("수영강 아침 러닝", "광안리 해변 조깅", "민락 수변 한 바퀴", "센텀 퇴근길 러닝", "주말 장거리", "가볍게 회복 러닝")
 POINT_SPACING_M = 25

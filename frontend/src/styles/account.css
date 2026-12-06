@@ -25,6 +25,8 @@
 .wr-form .wr-primary-button { margin-top: 16px; }
 .wr-form .wr-link-button { align-self: flex-start; margin-left: -4px; }
 .wr-guest-start { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.wr-demo-login { margin-top: 20px; }
+.wr-demo-login .wr-primary-button { margin-top: 12px; }
 .wr-guest-start small { color: var(--wr-muted); font-size: 13px; line-height: 1.55; text-align: center; }
 .wr-text-button {
   display: block;
