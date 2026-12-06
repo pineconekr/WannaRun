@@ -5,7 +5,8 @@ POST accepts an optional UUID id: a new record returns 201, an owner retry retur
 the saved record with 200 without overwriting it, and another owner's id returns
 a generic 409. Missing ids remain server-generated for older clients.
 Title/note default to '오늘의 러닝'/''; source defaults to gps and speed_samples to
-[]. PATCH accepts only title/note and preserves omitted fields. Speed samples
+[]. PATCH accepts only title/note and preserves omitted fields. DELETE removes the
+owner's record; cells it captured stay owned (territory rows keep run_id NULL). Speed samples
 contain finite, nonnegative elapsed_s/mps, ordered within duration_s.
 """
 
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/api/runs", tags=["러닝 기록"])
 
 def retry_response(run: Run, user_id: str, response: Response) -> Run:
     if run.user_id != user_id:
-        raise HTTPException(status_code=409, detail="사용할 수 없는 기록 ID")
+        raise HTTPException(status_code=409, detail="다른 계정에 이미 저장된 기록이에요.")
     response.status_code = 200
     return run
 
@@ -71,7 +72,7 @@ def list_runs(db: Db, session: CurrentSession):
 def get_run(run_id: UUID, db: Db, session: CurrentSession):
     run = db.get(Run, str(run_id))
     if run is None or run.user_id != session.user_id:
-        raise HTTPException(status_code=404, detail="기록 없음")
+        raise HTTPException(status_code=404, detail="기록을 찾을 수 없어요.")
     return run
 
 
@@ -83,3 +84,9 @@ def patch_run(run_id: UUID, data: RunPatch, db: Db, session: CurrentSession):
     db.commit()
     db.refresh(run)
     return run
+
+
+@router.delete("/{run_id}", status_code=204)
+def delete_run(run_id: UUID, db: Db, session: CurrentSession):
+    db.delete(get_run(run_id, db, session))
+    db.commit()

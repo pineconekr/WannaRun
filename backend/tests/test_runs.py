@@ -148,3 +148,15 @@ def test_uuid_routes_and_equal_start_time_order(api):
     assert client.get("/api/runs/invalid", headers=headers).status_code == 422
     assert client.patch("/api/runs/invalid", headers=headers, json={"note": ""}).status_code == 422
     assert client.get(f"/api/runs/{uuid4()}", headers=headers).status_code == 404
+
+
+def test_owner_can_delete_run(api):
+    client, _ = api
+    _, _, owner = register_and_login(client)
+    _, _, other = register_and_login(client, "other_runner")
+    url = f"/api/runs/{client.post('/api/runs', headers=owner, json=RUN).json()['id']}"
+    assert client.delete(url, headers=other).status_code == 404
+    assert client.delete(url).status_code == 401
+    assert client.delete(url, headers=owner).status_code == 204
+    assert client.get(url, headers=owner).status_code == 404
+    assert client.get("/api/runs", headers=owner).json() == []
