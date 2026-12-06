@@ -87,6 +87,11 @@
 .wr-nav-item:active .wr-nav-pill { transform: scale(.92); transition-duration: .08s; }
 .wr-nav-item.is-active { color: var(--wr-night-text); font-weight: 800; }
 .wr-nav-item.is-active .wr-nav-pill { background: var(--wr-accent); color: var(--wr-on-accent); }
+/* 가운데 '달리기': 막대 위로 솟은 주황 원. 늘 주황(주 행동)이고, 지금 화면이면 밝은 고리로 표시합니다. */
+.wr-nav-item.is-primary .wr-nav-pill { width: 56px; height: 56px; margin-top: -26px; border: 4px solid var(--wr-night); background: var(--wr-accent); color: var(--wr-on-accent); box-sizing: content-box; }
+.wr-nav-item.is-primary .wr-nav-icon { width: 26px; height: 26px; }
+.wr-nav-item.is-primary.is-active .wr-nav-pill { box-shadow: 0 0 0 2px var(--wr-night-text); }
+.wr-nav-item.is-primary .wr-nav-dot { top: -22px; left: calc(50% + 20px); }
 
 /* 러닝 중(맥박) 또는 저장하지 않은 결과(정지)를 알리는 점 */
 .wr-nav-dot {
@@ -111,6 +116,7 @@
 @media (hover: hover) {
   .wr-nav-item:not(.is-active):hover { color: var(--wr-night-text); }
   .wr-nav-item:not(.is-active):hover .wr-nav-pill { background: var(--wr-night-raise); }
+  .wr-nav-item.is-primary:not(.is-active):hover .wr-nav-pill { background: var(--wr-accent-press); }
 }
 @media (max-width: 380px) {
   .wr-main { padding-inline: 16px; }
@@ -143,6 +149,9 @@
     overflow-y: auto;
   }
   .wr-app .wr-nav-item { flex: none; min-height: 64px; }
+  /* 레일에서는 솟지 않고 같은 줄에 큰 원으로 둡니다. */
+  .wr-app .wr-nav-item.is-primary .wr-nav-pill { width: 48px; height: 48px; margin-top: 0; border-width: 0; }
+  .wr-app .wr-nav-item.is-primary .wr-nav-dot { top: 4px; left: calc(50% + 16px); }
 }
 /* 가로 휴대폰은 키가 낮아 머리글을 줄입니다. */
 @media (orientation: landscape) and (max-height: 540px) {

@@ -65,6 +65,70 @@
 .wr-demo .wr-actions > button { min-height: 48px; padding: 10px 12px; font-size: 15px; }
 .wr-demo-hint { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--wr-radius-control); background: var(--wr-tint); color: var(--wr-ink); font-size: 14px; font-weight: 600; }
 
+/* 좀비 모드 설정: 데모와 같은 접힌 칸. 켜짐 스위치와 선택은 먹색(선택/현재). */
+.wr-zombie-settings + .wr-demo { margin-top: 12px; }
+.wr-zombie-state { margin-left: auto; color: var(--wr-muted); font-size: 14px; font-weight: 600; }
+.wr-zombie-state.is-on { color: var(--wr-ink); font-weight: 700; }
+.wr-zombie-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wr-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+.wr-zombie-switch::after { content: ""; flex: none; width: 46px; height: 28px; border-radius: 999px; background: var(--wr-sunk); box-shadow: inset 0 0 0 1.5px var(--wr-field-border); transition: background-color .2s; }
+.wr-zombie-switch::before { content: ""; position: absolute; top: 50%; right: 22px; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: var(--wr-field-border); transition: right .2s var(--wr-ease), background-color .2s; }
+.wr-zombie-switch[aria-checked="true"]::after { background: var(--wr-ink); box-shadow: none; }
+.wr-zombie-switch[aria-checked="true"]::before { right: 4px; background: var(--wr-surface); }
+/* 규칙: 홈의 땅따먹기 규칙과 같은 코스 기호 세 줄. 설명보다 기호가 먼저 읽힙니다. */
+.wr-zombie-rules { gap: 14px; margin: 8px 0 0; }
+.wr-zombie-rules li { font-size: 14px; }
+.wr-zombie-rules li > svg { width: 24px; height: 24px; }
+.wr-zombie-rules li:not(:last-child)::after { top: 30px; bottom: -12px; }
+.wr-zombie-rules strong { font-size: 15px; }
+/* 좀비 속도: 이름보다 쫓아오는 페이스가 큰 세 칸. 고른 칸은 먹색(선택/현재). */
+.wr-zombie-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.wr-zombie-levels button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--wr-border);
+  border-radius: var(--wr-radius-control);
+  background: var(--wr-surface);
+  color: var(--wr-ink);
+  font: inherit;
+  text-align: left;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.wr-zombie-levels span { color: var(--wr-muted); font-size: 13px; font-weight: 700; }
+.wr-zombie-levels strong { font-family: var(--wr-font-num); font-size: 22px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.wr-zombie-levels small { margin-left: 1px; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.wr-zombie-levels [aria-checked="true"] { border-color: var(--wr-ink); background: var(--wr-ink); color: var(--wr-surface); }
+.wr-zombie-levels [aria-checked="true"] span { color: inherit; opacity: .8; }
+.wr-zombie-pace { margin: 8px 0 0; color: var(--wr-muted); font-size: 13px; line-height: 1.55; }
+/* 알림: 아이콘이 상태를 말합니다(켜짐 진동/스피커, 꺼짐 줄 그은 아이콘). */
+.wr-zombie-alerts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wr-zombie-alerts button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px 8px 12px; border: 1px solid var(--wr-border); border-radius: 999px; background: var(--wr-surface); color: var(--wr-muted); font: inherit; font-size: 14px; font-weight: 600; transition: background-color .15s, color .15s, border-color .15s; }
+.wr-zombie-alerts svg { width: 18px; height: 18px; }
+.wr-zombie-alerts [aria-pressed="true"] { border-color: var(--wr-ink); color: var(--wr-ink); font-weight: 700; }
+@media (hover: hover) {
+  .wr-zombie-levels [aria-checked="false"]:hover, .wr-zombie-alerts button:hover { border-color: var(--wr-ink); }
+}
+
 .wr-footnote { margin: 20px 0 0; color: var(--wr-muted); font-size: 13px; line-height: 1.55; }
 
 /* 달리는 중: 팔 길이에서 읽히는 먹색 계기판. 거리 하나가 가장 큽니다. */
@@ -134,6 +198,25 @@
 .wr-chase-track .wr-course-mark { width: 18px; height: 18px; }
 .wr-chase-line { position: relative; flex: 1; height: 2px; background: rgb(244 246 241 / .28); }
 .wr-chase-line > span { position: absolute; inset: -1px 0; border-radius: 2px; background: var(--wr-accent); transform-origin: left; transition: transform .6s var(--wr-ease); }
+
+/* 좀비 모드: 내 뒤 200m를 ◆ ─── ○(나) 막대로. 가까울수록 막대가 짧아지고 40m 안이면 경고색. */
+.wr-zombie { margin-top: 18px; --wr-zombie-alert: var(--wr-danger-line); }
+:root[data-theme="dark"] .wr-zombie { --wr-zombie-alert: var(--wr-danger); }
+.wr-zombie-track .wr-chase-line > span { transform-origin: right; background: var(--wr-night-muted); }
+.wr-zombie-mark {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 2px;
+  background: var(--wr-night-text);
+  transform: translateX(50%) rotate(45deg);
+  transition: right .6s var(--wr-ease), background-color .2s;
+}
+.wr-zombie.is-danger .wr-chase-label > span { color: var(--wr-zombie-alert); }
+.wr-zombie.is-danger .wr-zombie-mark, .wr-zombie.is-danger .wr-chase-line > span { background: var(--wr-zombie-alert); }
+.wr-zombie-note { margin: 8px 0 0; color: var(--wr-night-muted); font-size: 13px; font-weight: 600; }
 .wr-live-hint { margin: 14px 0 0; font-size: 13px; font-weight: 600; }
 .wr-live-message { margin: 14px 0 16px; color: var(--wr-night-muted); font-size: 13px; }
 .wr-live-hint + .wr-live-message { margin-top: 4px; }
@@ -157,6 +240,7 @@
   .wr-live.is-searching .wr-live-dot::after { opacity: .6; }
   .wr-live.is-paused .wr-live-stats > div:nth-child(2) dd { animation: none; }
   .wr-map-toggle:active { transform: none; }
+  .wr-zombie-mark, .wr-zombie-track .wr-chase-line > span, .wr-zombie-switch::before { transition: none; }
 }
 
 /* 넓은 본문: 지도를 왼쪽에 크게 고정하고, 계기판·시작·데모는 오른쪽 열에 둡니다. */

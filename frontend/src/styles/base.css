@@ -240,6 +240,9 @@
 .leaflet-container.is-far .wr-hex { stroke: none; fill-opacity: .5; }
 .leaflet-container.is-far .wr-hex.is-rival { fill-opacity: .16; }
 .leaflet-container.is-far .wr-waypoint { display: none; }
+/* 되찾을 칸(내가 없는 동안 빼앗긴 칸): 남의 땅 보라를 점선 테두리로 또렷하게. 멀리 봐도 테두리를 남깁니다. */
+.wr-hex.is-target, .leaflet-container.is-far .wr-hex.is-target { fill: var(--wr-rival); fill-opacity: .3; stroke: var(--wr-rival-ink); stroke-width: 2.4; stroke-dasharray: 5 4; stroke-opacity: 1; }
+.wr-map-toggle.wr-map-targets { top: auto; right: auto; bottom: 12px; left: 12px; color: var(--wr-rival-ink); }
 .wr-hex.is-new {
   fill-opacity: .72;
   stroke-opacity: 1;

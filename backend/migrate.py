@@ -17,6 +17,9 @@ transaction; ``territory_cells`` itself is left untouched.
 
 ``runs.area_cells`` caches each run's ~2km activity-area cells so the activity-area
 lookup never reads full paths; rows missing it are filled from their path here.
+
+The nullable ``users.territory_seen_at`` records when a runner last looked at the
+cells taken from them while away; it starts empty (no backfill).
 """
 
 import argparse
@@ -29,7 +32,7 @@ from backend.models import Base, Run, User, area_cells_of
 
 ADDED_COLUMNS = {
     "runs": (Run, ("title", "note", "source", "speed_samples", "area_cells")),
-    "users": (User, ("territory_cleared_at",)),
+    "users": (User, ("territory_cleared_at", "territory_seen_at")),
 }
 BACKFILL_BATCH = 200
 

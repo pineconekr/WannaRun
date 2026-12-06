@@ -100,6 +100,8 @@ def test_legacy_migration_preserves_accounts_sessions_and_records_and_is_rerunna
             new = db.get(Run, new_id)
             assert new.source == "gps" and new.title == "유지할 새 제목" and new.note == "메모"
             assert new.speed_samples == [{"elapsed_s": 1.5, "mps": 2.5}]
+            account = db.get(User, user_id)
+            assert account.territory_cleared_at is None and account.territory_seen_at is None
         inspector = inspect(engine)
         columns = {column["name"]: column for column in inspector.get_columns("runs")}
         for name in ("title", "note", "source", "speed_samples"):

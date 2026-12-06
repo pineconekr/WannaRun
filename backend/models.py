@@ -37,6 +37,10 @@ class User(Base):
     territory_cleared_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    # "내가 없는 동안 빼앗긴 땅"을 마지막으로 확인한 시각. 이 뒤에 빼앗긴 칸만 다시 보여줍니다.
+    territory_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
 
 
 class AuthSession(Base):

@@ -143,6 +143,54 @@ class TerritoryAreaResponse(BaseModel):
     truncated: bool
 
 
+class TerritoryRaidCell(BaseModel):
+    """다른 러너에게 빼앗긴 칸. 빼앗은 러너는 밝히지 않습니다. captured_at은 빼앗은 러닝의 시작 시각입니다."""
+
+    cell_id: str
+    captured_at: datetime
+    lat: float
+    lng: float
+
+
+class TerritoryRaidsResponse(BaseModel):
+    """since(마지막으로 확인한 시각, 없으면 null) 뒤로 빼앗긴 칸. total은 잘리기 전 칸 수입니다."""
+
+    since: datetime | None
+    total: int
+    cells: list[TerritoryRaidCell]
+
+
+class BoardLeader(BaseModel):
+    username: str
+    cells: int
+    share: float
+
+
+class BoardRegion(BaseModel):
+    id: str
+    name: str
+    cells: int
+    runners: int
+    leader: BoardLeader | None
+    mine: int
+
+
+class BoardHex(BaseModel):
+    h3: str
+    cells: int
+    mine: int
+
+
+class TerritoryBoardResponse(BaseModel):
+    """전국 영토 현황. 로그인하지 않으면 leader는 null, mine은 0입니다."""
+
+    updated_at: datetime
+    total_cells: int
+    runners: int
+    regions: list[BoardRegion]
+    hexes: list[BoardHex]
+
+
 class TerritoryLeaderboardEntry(BaseModel):
     rank: int
     user_id: str

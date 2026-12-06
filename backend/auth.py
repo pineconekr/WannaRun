@@ -29,11 +29,18 @@ def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def find_session(db: Db, credentials: Credentials) -> AuthSession | None:
+    """올바르고 만료되지 않은 토큰의 세션. 없으면 None."""
+    if credentials is None:
+        return None
+    session = db.get(AuthSession, token_digest(credentials.credentials))
+    return session if session is not None and session.expires_at > time.time() else None
+
+
 def require_session(db: Db, credentials: Credentials) -> AuthSession:
-    if credentials is not None:
-        session = db.get(AuthSession, token_digest(credentials.credentials))
-        if session is not None and session.expires_at > time.time():
-            return session
+    session = find_session(db, credentials)
+    if session is not None:
+        return session
     raise HTTPException(
         status_code=401,
         detail="로그인이 필요해요. 다시 로그인해 주세요.",
@@ -42,6 +49,8 @@ def require_session(db: Db, credentials: Credentials) -> AuthSession:
 
 
 CurrentSession = Annotated[AuthSession, Depends(require_session)]
+# 로그인하지 않아도 되는 API용. 토큰이 없거나 맞지 않으면 None입니다.
+OptionalSession = Annotated[AuthSession | None, Depends(find_session)]
 
 
 @router.post("/signup", response_model=UserResponse, status_code=201)

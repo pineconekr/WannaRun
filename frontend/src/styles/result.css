@@ -33,6 +33,21 @@
 @media (prefers-reduced-motion: reduce) {
   .wr-route.is-draw { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
 }
+
+/* 좀비 런 결과: 영토·순위와 상관없는 놀이 기록이라 초록·주황 없이 흰 면 + 먹색 숫자. */
+.wr-zombie-card { margin: 12px 0 0; padding: 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
+.wr-zombie-card h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+.wr-zombie-card > p { margin: 4px 0 0; color: var(--wr-ink); font-size: 15px; font-weight: 600; }
+.wr-zombie-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0 0; }
+.wr-zombie-stats > div { min-width: 0; }
+.wr-zombie-stats > div + div { padding-left: 10px; border-left: 1px solid var(--wr-border); }
+.wr-zombie-stats dt { color: var(--wr-muted); font-size: 12px; }
+.wr-zombie-stats dd { margin: 2px 0 0; font-family: var(--wr-font-num); font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.wr-zombie-stats small { margin-left: 2px; color: var(--wr-muted); font-size: 12px; font-weight: 700; letter-spacing: 0; }
+@media (max-width: 380px) {
+  .wr-zombie-stats > div + div { padding-left: 8px; }
+  .wr-zombie-stats dd { font-size: 19px; }
+}
 .wr-result .wr-form { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--wr-border); }
 .wr-result .wr-success + .wr-primary-button { margin-top: 12px; }
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import MapScreen, { type RunResult } from './MapScreen';
 import { useAuth } from '../components/AuthProvider';
-import { pace, readPendingResult, readRecords, recordKey, saveRecord, storePendingResult } from '../services/runRecords';
+import { clock, pace, readPendingResult, readRecords, recordKey, saveRecord, storePendingResult } from '../services/runRecords';
 import { getRunningRecords, saveRunningRecord, updateRunningRecord, type RunRecord } from '../services/api';
 import { ApiError, authRequest } from '../services/auth';
 import type { Claim } from '../services/territory';
@@ -14,6 +14,7 @@ import TerritoryMap from '../components/map/TerritoryMap';
 import { CellCount } from '../components/ui';
 import { useCountUp } from '../hooks/useCountUp';
 import type { RunStatus } from './HomeTab';
+import { ZOMBIE_LEVELS, isZombieSummary, type ZombieSummary } from '../services/zombie';
 
 type Props = {
   onHistory: () => void;
@@ -54,7 +55,7 @@ function rankImpact(board: WeekBoard, userId: string, meters: number): RankImpac
 }
 
 type PastRun = { distance: number; duration: number };
-type Pending = { result: RunResult; claim: Claim; title: string; note: string };
+type Pending = { result: RunResult; claim: Claim; title: string; note: string; zombie: ZombieSummary | null };
 // 버린 결과를 되돌릴 수 있는 시간.
 const UNDO_MS = 8000;
 
@@ -62,7 +63,10 @@ const UNDO_MS = 8000;
 function restorePending(): Pending | null {
   const value = readPendingResult() as Partial<Pending> | null;
   if (value?.result && typeof value.result.id === 'string' && value.claim && Array.isArray(value.claim.added)) {
-    return { result: value.result, claim: value.claim, title: String(value.title ?? ''), note: String(value.note ?? '') };
+    return {
+      result: value.result, claim: value.claim, title: String(value.title ?? ''), note: String(value.note ?? ''),
+      zombie: isZombieSummary(value.zombie) ? value.zombie : null,
+    };
   }
   if (value) storePendingResult(null);
   return null;
@@ -81,6 +85,11 @@ function personalBest(run: RunResult, past: PastRun[]): string | null {
     : null;
 }
 
+function zombieHeadline(zombie: ZombieSummary) {
+  if (zombie.catches === 0) return '끝까지 한 번도 잡히지 않았어요';
+  return `${zombie.catches}번 잡혔지만 ${zombie.escapes ? `${zombie.escapes}번 따돌렸어요` : '끝까지 달렸어요'}`;
+}
+
 export default function RunScreen({ onHistory, startRequest, onStatusChange, visible, onLiveClaim }: Props) {
   const { user, token } = useAuth();
   const [restored] = useState(restorePending);
@@ -88,6 +97,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   const [claim, setClaim] = useState<Claim | null>(restored?.claim ?? null);
   const [title, setTitle] = useState(restored?.title ?? '');
   const [note, setNote] = useState(restored?.note ?? '');
+  const [zombie, setZombie] = useState<ZombieSummary | null>(restored?.zombie ?? null);
   const [noteOpen, setNoteOpen] = useState(Boolean(restored?.note));
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -121,8 +131,8 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
 
   // 저장하기 전 결과는 기기에 남겨, 앱이 닫혀도 다시 열면 그대로 이어 저장할 수 있게 합니다.
   useEffect(() => {
-    storePendingResult(pending && result && claim ? { result, claim, title, note } : null);
-  }, [pending, result, claim, title, note]);
+    storePendingResult(pending && result && claim ? { result, claim, title, note, zombie } : null);
+  }, [pending, result, claim, title, note, zombie]);
 
   useEffect(() => {
     if (!pending) return;
@@ -156,7 +166,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
 
   function reset() {
     savingRun.current = null;
-    setResult(null); setClaim(null); setSaved(false); setSaving(false); setError(''); setLocalCopy(false);
+    setResult(null); setClaim(null); setZombie(null); setSaved(false); setSaving(false); setError(''); setLocalCopy(false);
     setDiscarded(null); setTitle(''); setNote(''); setNoteOpen(false); setMapReady(false);
     setImpact(null); setBest(null); setSession(value => value + 1);
   }
@@ -164,14 +174,14 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   /** 묻지 않고 바로 닫고, 잠깐 동안 되돌릴 수 있게 둡니다. */
   function discard() {
     if (!result || !claim) return;
-    const copy = { result, claim, title, note };
+    const copy = { result, claim, title, note, zombie };
     reset();
     setDiscarded(copy);
   }
 
   function undoDiscard() {
     if (!discarded) return;
-    setResult(discarded.result); setClaim(discarded.claim); setTitle(discarded.title); setNote(discarded.note);
+    setResult(discarded.result); setClaim(discarded.claim); setZombie(discarded.zombie); setTitle(discarded.title); setNote(discarded.note);
     setNoteOpen(Boolean(discarded.note)); setSaved(false); setDiscarded(null);
   }
 
@@ -272,6 +282,20 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
     {!claim.saved && <div className="wr-error" role="alert"><p>영토를 이 기기에 저장하지 못했어요. 앱을 닫으면 이번 칸이 사라져요. 저장 공간을 확인해 주세요.</p></div>}
   </section>;
 
+  // 좀비 모드 결과. 영토·순위와 상관없는 놀이 기록이라 초록·주황 없이 먹색으로만.
+  const zombieCard = zombie && <section className="wr-zombie-card" aria-labelledby="zombie-title">
+    <h2 id="zombie-title">좀비 런 · {ZOMBIE_LEVELS[zombie.level].label}</h2>
+    {zombie.released ? <>
+      <p>{zombieHeadline(zombie)}</p>
+      <dl className="wr-zombie-stats">
+        <div><dt>잡힘</dt><dd>{zombie.catches}<small>번</small></dd></div>
+        <div><dt>따돌림</dt><dd>{zombie.escapes}<small>번</small></dd></div>
+        <div><dt>아슬아슬</dt><dd>{zombie.closest === null ? '—' : <>{zombie.closest}<small>m</small></>}</dd></div>
+        <div><dt>최장 생존</dt><dd>{clock(zombie.bestSurvivalSeconds)}</dd></div>
+      </dl>
+    </> : <p>좀비가 출발하기 전에 끝났어요. 1분 넘게 달리면 좀비가 쫓아와요.</p>}
+  </section>;
+
   return <section className="wr-run-page" aria-labelledby="run-title">
     <h1 id="run-title">{result ? '러닝 결과' : '러닝'}</h1>
     {discarded && !result && <div className="wr-notice wr-undo" role="status">
@@ -281,10 +305,10 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
     <div hidden={Boolean(result)} className="wr-running-map">
       <MapScreen key={session} autoStart={autoStart} onAutoStarted={() => setAutoStart(false)} onActiveChange={setMapActive}
         visible={visible && !result} onLiveClaim={onLiveClaim}
-        onFinish={(value, nextClaim) => {
+        onFinish={(value, nextClaim, nextZombie) => {
           // 계기판이 기록을 지우기 전에 결과를 먼저 기기에 남깁니다.
-          if (nextClaim) storePendingResult({ result: value, claim: nextClaim, title: defaultTitle(value), note: '' });
-          setResult(value); setClaim(nextClaim); setSaved(false); setTitle(defaultTitle(value));
+          if (nextClaim) storePendingResult({ result: value, claim: nextClaim, title: defaultTitle(value), note: '', zombie: nextZombie });
+          setResult(value); setClaim(nextClaim); setZombie(nextZombie); setSaved(false); setTitle(defaultTitle(value));
         }} />
     </div>
     {result && !claim && <div className="wr-result">
@@ -299,6 +323,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
       {claimSection}
       {/* 저장하면 바뀌는 순위는 칸 카드 바로 아래에(가장 큰 동기를 저장 버튼보다 먼저). */}
       {!saved && toAccount && rankLine && <p className="wr-rank-impact">{rankLine}</p>}
+      {zombieCard}
       <span className="wr-map-badge">{result.source === 'demo' ? '데모 · 순위 제외' : 'GPS 측정'}</span>
       <RunStats record={result} />
       <p className="wr-muted">{formatRunDate(result.startedAt)} 시작</p>

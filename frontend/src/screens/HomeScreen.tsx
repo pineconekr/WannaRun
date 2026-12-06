@@ -12,14 +12,17 @@ import { DEMO_LOGIN } from "../services/demoSite";
 import HomeTab, { type RunStatus } from "./HomeTab";
 import { useTerritory } from "../services/territory";
 import { hasUnfinishedRun } from "../services/runRecords";
+import RaidReplay from "../components/RaidReplay";
 
 // 첫 화면(홈·러닝)에 필요 없는 화면은 따로 받아 첫 로딩을 줄입니다. 메뉴를 누르기 시작할 때(onIntent) 미리 받습니다.
 const loadProfile = () => import("./ProfileScreen");
 const loadHistory = () => import("./HistoryScreen");
 const loadEvents = () => import("./BusanEventsScreen");
+const loadBoard = () => import("./BoardScreen");
 const ProfileScreen = lazy(loadProfile);
 const HistoryScreen = lazy(loadHistory);
 const BusanEventsScreen = lazy(loadEvents);
+const BoardScreen = lazy(loadBoard);
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -92,6 +95,7 @@ export default function HomeScreen() {
   function prefetch(tab: NavigationTab) {
     if (tab === "profile") void loadProfile();
     if (tab === "history") void loadHistory();
+    if (tab === "board") void loadBoard();
     if (!token || !user) return;
     if (tab === "history" || tab === "profile") getRunningRecords(token).catch(() => { /* 화면을 열면 다시 받습니다. */ });
     if (tab === "leaderboard") prefetchLeaderboard(token, user.id);
@@ -123,12 +127,24 @@ export default function HomeScreen() {
         </header>
 
         <main className="wr-main">
+          {/* '나' 메뉴는 기록과 프로필을 함께 담습니다. */}
+          {(activeTab === "profile" || activeTab === "history") && <div className="wr-page wr-me-switch">
+            <div className="wr-filters" role="group" aria-label="나">
+              <button type="button" aria-pressed={activeTab === "history"} onClick={() => setActiveTab("history")}>기록</button>
+              <button type="button" aria-pressed={activeTab === "profile"} onClick={() => setActiveTab("profile")}>프로필</button>
+            </div>
+          </div>}
           <Suspense fallback={<ListSkeleton label="화면을 불러오고 있어요" rows={3} />}>
-            {activeTab === "profile" ? <ProfileScreen /> : activeTab === "history" ? <HistoryScreen onStart={startFromHome} /> : activeTab === "leaderboard" ? <LeaderboardScreen onLogin={() => setActiveTab("profile")} /> : activeTab === "events" ? <BusanEventsScreen onBack={() => setActiveTab("home")} /> : activeTab === "home" ? (
-              <HomeTab ref={territorySection} runStatus={runStatus} onStart={startFromHome} onHistory={() => setActiveTab("history")}
-                onLeaderboard={() => setActiveTab("leaderboard")} onLogin={() => setActiveTab("profile")}
-                onEvents={() => { void loadEvents(); setActiveTab("events"); }} onPrepare={() => setActiveTab("run")} />
-            ) : null}
+            {activeTab === "profile" ? <ProfileScreen /> : activeTab === "history" ? <HistoryScreen onStart={startFromHome} />
+              : activeTab === "leaderboard" ? <LeaderboardScreen onLogin={() => setActiveTab("profile")} />
+              : activeTab === "board" ? <BoardScreen onLogin={() => setActiveTab("profile")} onRun={() => setActiveTab("run")} />
+              : activeTab === "events" ? <BusanEventsScreen onBack={() => setActiveTab("home")} />
+              : activeTab === "home" ? <>
+                {token && <RaidReplay token={token} onReclaim={() => setActiveTab("run")} />}
+                <HomeTab ref={territorySection} runStatus={runStatus} onStart={startFromHome} onHistory={() => setActiveTab("history")}
+                  onLeaderboard={() => setActiveTab("leaderboard")} onLogin={() => setActiveTab("profile")}
+                  onEvents={() => { void loadEvents(); setActiveTab("events"); }} onPrepare={() => setActiveTab("run")} />
+              </> : null}
           </Suspense>
           {runMounted && <div hidden={activeTab !== "run"}>
             <RunScreen onHistory={() => setActiveTab("history")} startRequest={startRequest} onStatusChange={setRunStatus}
@@ -137,7 +153,7 @@ export default function HomeScreen() {
         </main>
 
         <BottomNavigation
-          activeTab={activeTab === "events" ? "home" : activeTab}
+          activeTab={activeTab}
           runStatus={runStatus}
           onChange={setActiveTab}
           onIntent={prefetch}

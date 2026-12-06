@@ -13,6 +13,7 @@ from backend.auth import router as auth_router
 from backend.runs import router as runs_router
 from backend.users import router as users_router
 from backend.territory import area_router as territory_area_router, router as territory_router
+from backend.board import router as board_router
 from backend.leaderboard import router as leaderboard_router
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
@@ -30,6 +31,7 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(territory_router)
 app.include_router(territory_area_router)
+app.include_router(board_router)
 app.include_router(runs_router)
 app.include_router(leaderboard_router)
 

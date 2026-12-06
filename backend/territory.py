@@ -4,7 +4,7 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Protocol
 
 import h3
@@ -13,8 +13,9 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from backend.auth import CurrentSession, Db
+from backend.board import mark_board_dirty
 from backend.models import Run, TerritoryCell, TerritoryOwner, User
-from backend.schemas import TerritoryAreaResponse, TerritoryResponse
+from backend.schemas import TerritoryAreaResponse, TerritoryRaidCell, TerritoryRaidsResponse, TerritoryResponse
 
 H3_RESOLUTION = 10
 # 이보다 짧은 러닝(미터)은 영토에 더하지 않습니다. 프론트의 MIN_CLAIM_METERS와 같아야 합니다.
@@ -27,6 +28,9 @@ MAX_AREA_SPAN_DEG = 0.25
 MAX_AREA_CELLS = 5000
 # 칸 중심으로 영역을 고르므로 가장자리에 걸친 칸도 오도록 이만큼(도, 약 110m) 넓혀 찾습니다.
 AREA_PAD_DEG = 0.001
+# 빼앗긴 칸: 한 번도 확인하지 않았으면 최근 이 기간만 보여주고, 칸은 이만큼까지만 돌려줍니다.
+RAIDS_DEFAULT_WINDOW = timedelta(days=7)
+RAIDS_LIMIT = 400
 
 router = APIRouter(prefix="/api/users/me/territory", tags=["영토"])
 area_router = APIRouter(prefix="/api/territory", tags=["영토"])
@@ -141,6 +145,8 @@ def claim_run(db: Session, run: Run) -> Claim:
             select(TerritoryOwner.cell_id).where(TerritoryOwner.cell_id.in_(ids), TerritoryOwner.user_id == run.user_id)
         ))
     added = [cell for cell in cells if cell in owned and before.get(cell) != run.user_id]
+    if added:
+        mark_board_dirty(db)
     return Claim(added=len(added), stolen=sum(1 for cell in added if cell in before))
 
 
@@ -195,6 +201,7 @@ def rebuild_all(db: Session) -> dict[str, int]:
     """
     db.execute(delete(TerritoryOwner))
     db.execute(delete(TerritoryCell))
+    mark_board_dirty(db)
     rebuilt = _replay(db)
     _write(db, rebuilt, visits=True)
     totals: dict[str, int] = {}
@@ -234,6 +241,7 @@ def release_run(db: Session, run: Run) -> None:
         db.execute(delete(TerritoryCell).where(TerritoryCell.user_id == run.user_id, TerritoryCell.cell_id.in_(ids)))
     rebuilt.visits = {key: row for key, row in rebuilt.visits.items() if key[0] == run.user_id}
     _write(db, rebuilt, visits=True)
+    mark_board_dirty(db)
 
 
 def count_cells(db: Session, user_id: str) -> int:
@@ -269,6 +277,46 @@ def clear_my_territory(db: Db, session: CurrentSession):
     db.execute(delete(TerritoryOwner).where(TerritoryOwner.user_id == session.user_id))
     db.execute(delete(TerritoryCell).where(TerritoryCell.user_id == session.user_id))
     db.execute(update(User).where(User.id == session.user_id).values(territory_cleared_at=datetime.now(timezone.utc)))
+    mark_board_dirty(db)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/raids", response_model=TerritoryRaidsResponse)
+def get_raids(db: Db, session: CurrentSession):
+    """내가 지나간 칸 가운데, 마지막으로 확인한 뒤(처음이면 최근 7일) 다른 러너가 더 늦게 지나가 빼앗은 칸.
+
+    빼앗은 시각(빼앗은 러닝의 시작 시각) 순이고 RAIDS_LIMIT개까지만 담습니다. 빼앗은 러너는 밝히지 않습니다.
+    """
+    seen_at, cleared_at = db.execute(
+        select(User.territory_seen_at, User.territory_cleared_at).where(User.id == session.user_id)
+    ).one()
+    since = _utc(seen_at) if seen_at is not None else None
+    conditions = [
+        TerritoryCell.user_id == session.user_id,
+        TerritoryOwner.user_id != session.user_id,
+        TerritoryOwner.captured_at > TerritoryCell.captured_at,
+        TerritoryOwner.captured_at > (since or datetime.now(timezone.utc) - RAIDS_DEFAULT_WINDOW),
+    ]
+    if cleared_at is not None:
+        conditions.append(TerritoryOwner.captured_at >= _utc(cleared_at))
+    joined = TerritoryCell.__table__.join(TerritoryOwner.__table__, TerritoryOwner.cell_id == TerritoryCell.cell_id)
+    total = db.scalar(select(func.count()).select_from(joined).where(*conditions)) or 0
+    rows = db.execute(
+        select(TerritoryOwner.cell_id, TerritoryOwner.captured_at, TerritoryOwner.lat, TerritoryOwner.lng)
+        .select_from(joined).where(*conditions)
+        .order_by(TerritoryOwner.captured_at, TerritoryOwner.cell_id).limit(RAIDS_LIMIT)
+    ).tuples().all()
+    return TerritoryRaidsResponse(since=since, total=total, cells=[
+        TerritoryRaidCell(cell_id=cell_id, captured_at=_utc(captured_at), lat=lat, lng=lng)
+        for cell_id, captured_at, lat, lng in rows
+    ])
+
+
+@router.post("/raids/seen", status_code=204)
+def mark_raids_seen(db: Db, session: CurrentSession):
+    """빼앗긴 칸을 확인했다고 적어 둡니다. 다음에는 지금 뒤에 빼앗긴 칸만 보여줍니다."""
+    db.execute(update(User).where(User.id == session.user_id).values(territory_seen_at=datetime.now(timezone.utc)))
     db.commit()
     return Response(status_code=204)
 

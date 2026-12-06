@@ -114,3 +114,45 @@
   .wr-leg-line > span { transition: none; }
   .wr-mini:active { transform: none; }
 }
+
+/* 내가 없는 동안 빼앗긴 땅 다시보기: 홈 맨 위 한 판. 내 땅(초록)이 빼앗긴 순서대로 흔들리고 금이 간 뒤 남의 땅(보라)이 됩니다. */
+.wr-raid { margin-bottom: 16px; }
+.wr-raid h2 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.35; letter-spacing: -.02em; }
+.wr-raid-count { color: var(--wr-rival-ink); }
+.wr-raid .wr-description { margin: 4px 0 0; }
+.wr-raid-map { position: relative; height: 240px; margin: 14px -20px 0; border-block: 1px solid var(--wr-border); border-radius: 0; }
+.wr-raid-hex {
+  fill: var(--wr-claim);
+  fill-opacity: .6;
+  stroke: var(--wr-claim-ink);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wr-raid-hit .7s var(--wr-ease) both;
+}
+@keyframes wr-raid-hit {
+  0% { fill: var(--wr-claim); fill-opacity: .6; stroke: var(--wr-claim-ink); transform: scale(1); }
+  25% { transform: scale(1.14) rotate(-4deg); }
+  40% { fill: var(--wr-surface); fill-opacity: .95; stroke: var(--wr-ink); transform: scale(.82) rotate(5deg); }
+  60% { fill: var(--wr-rival); fill-opacity: .15; stroke: var(--wr-rival-ink); transform: scale(.55); }
+  100% { fill: var(--wr-rival); fill-opacity: .5; stroke: var(--wr-rival-ink); transform: scale(1); }
+}
+@keyframes wr-raid-fade {
+  from { fill: var(--wr-claim); fill-opacity: .6; stroke: var(--wr-claim-ink); }
+  to { fill: var(--wr-rival); fill-opacity: .5; stroke: var(--wr-rival-ink); }
+}
+/* 다시보기 진행 막대: 지도 아래 가장자리를 따라 빼앗긴 시간 순서대로 채워집니다. */
+.wr-raid-timeline { position: absolute; z-index: 500; inset: auto 0 0; height: 3px; background: var(--wr-border); }
+.wr-raid-timeline > span { display: block; height: 100%; background: var(--wr-rival); transform-origin: 0 50%; animation: wr-raid-progress 3.3s linear both; }
+@keyframes wr-raid-progress { from { transform: scaleX(0); } }
+.wr-raid-tally { margin: 12px 0 0; color: var(--wr-muted); font-size: 15px; font-weight: 700; }
+.wr-raid-tally .wr-cells { font-size: 22px; }
+.wr-raid .wr-actions { margin-top: 14px; }
+.wr-raid > .wr-link-button { margin-top: 8px; }
+@container main (max-width: 719px) {
+  .wr-raid-map { margin-inline: -16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-home .wr-raid-hex { animation: wr-raid-fade .6s ease-out both !important; }
+  .wr-home .wr-raid-timeline > span { animation: none !important; }
+}

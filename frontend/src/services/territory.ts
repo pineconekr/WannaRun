@@ -4,7 +4,7 @@
 // 로그인했을 때만 지도 영역별로 받아 오고, 누구의 칸인지는 알 수 없습니다.
 // 달리는 동안의 실시간 표시와 결과 화면은 서버(backend/territory.py)와 같은 알고리즘으로 미리 계산합니다.
 import { useSyncExternalStore } from 'react';
-import { cellToBoundary, cellToLatLng, greatCircleDistance, gridPathCells, isValidCell, latLngToCell } from 'h3-js';
+import { cellToBoundary, cellToLatLng, cellToParent, greatCircleDistance, gridDisk, gridPathCells, isValidCell, latLngToCell } from 'h3-js';
 // 서버와 주고받는 코드는 territorySync.ts에 있습니다.
 
 export type Position = [number, number];
@@ -36,10 +36,31 @@ function cellAt(id: string): TerritoryCell {
   return cell;
 }
 
-function fromIds(ids: Iterable<string>): Territory {
+/** 칸 ID들을 지도에 그릴 수 있는 육각형 꼭짓점으로 바꿉니다. */
+export function fromIds(ids: Iterable<string>): Territory {
   const territory: Territory = {};
   for (const id of ids) territory[id] = cellAt(id);
   return territory;
+}
+
+// 영토 전체를 한 화면에 맞추면 동네가 여러 곳일 때 부산 전체로 줄어 칸이 보이지 않습니다.
+// 그래서 지도는 칸이 가장 많이 모인 동네(H3 해상도 8 부모 칸, 변 약 460m)와 그 이웃만 맞춥니다.
+const NEIGHBOURHOOD_RES = 8;
+
+/** 칸이 가장 많이 모인 동네(와 이웃)의 칸들. 지도를 어디에 맞출지 정할 때 씁니다. */
+export function densestNeighbourhood(cells: Territory) {
+  const keys = Object.keys(cells);
+  const counts = new Map<string, number>();
+  for (const key of keys) {
+    const parent = cellToParent(key, NEIGHBOURHOOD_RES);
+    counts.set(parent, (counts.get(parent) ?? 0) + 1);
+  }
+  let best = '';
+  let bestCount = 0;
+  for (const [parent, count] of counts) if (count > bestCount) { best = parent; bestCount = count; }
+  if (!best) return [];
+  const area = new Set(gridDisk(best, 1));
+  return keys.filter(key => area.has(cellToParent(key, NEIGHBOURHOOD_RES))).map(key => cells[key]);
 }
 
 /** 경로가 지나간 칸을 처음 지난 순서대로 돌려줍니다. 서버의 cells_along과 같은 규칙입니다. */

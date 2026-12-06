@@ -11,10 +11,18 @@ import { formatGap, formatKm } from '../services/format';
 import { HAPTIC, buzz } from '../services/haptics';
 import { nativeTracking, previewLocation, watchLocation, type LocationPosition } from '../services/location';
 import { MAX_ACCURACY_M, RunningSession, createRoutePlayer, distanceBetween, type RunResult } from '../services/tracking';
-import { clock, pace, readActiveRun, storeActiveRun } from '../services/runRecords';
+import { clock, pace, readActiveRun, readRecords, recordKey, storeActiveRun } from '../services/runRecords';
 import { cellsAlong, claimTerritory, useRivalTerritory, useTerritory, type Claim, type Territory } from '../services/territory';
 import { CUSTOM_DEMO_ROUTE_EVENT, readCustomDemoRoute, saveCustomDemoRoute, takeLoadedCourse } from '../services/customDemoRoute';
 import { SUYEONG_A_ROUND_TRIP } from '../services/suyeongACourse';
+import { getRunningRecords } from '../services/api';
+import ZombieSettings from '../components/ZombieSettings';
+import {
+  FALLBACK_SPEED_MPS, HEAD_START_S, ZOMBIE_LEVELS, createZombie, readZombieSettings, saveZombieSettings, stepZombie, summarizeZombie,
+  usualSpeed, zombieGap, zombieLine, zombieSpeed, zoneFor,
+  type PastPace, type ZombieLevel, type ZombieSettings as ZombieConfig, type ZombieState, type ZombieSummary,
+} from '../services/zombie';
+import { createZombieBeacon, watchAlertsAvailable, type ZombieBeacon } from '../services/zombieBeacon';
 export type { RunResult } from '../services/tracking';
 
 type Position = LocationPosition;
@@ -27,6 +35,16 @@ const NOTICE_HOLD_MS = 8000;
 const STALE_FIX_S = 10;
 // 달리는 중 기록을 기기에 남기는 간격. 앱이 닫혀도 이만큼까지만 잃습니다.
 const PERSIST_MS = 3000;
+// 데모 재생 속도(걷는 속도). 데모는 재생 시계가 빨라, 좀비를 단계와 상관없이 재생 속도보다 조금만 빠르게 두어
+// 발표 중에 쫓기다 잡히는 장면이 몇 번 보이게 합니다.
+const DEMO_SPEED_MPS = 1.2;
+const DEMO_ZOMBIE_RATIO = 1.08;
+// 이만큼 위치가 오지 않으면 좀비도 멈춥니다.
+const ZOMBIE_STALE_MS = 5000;
+// 좀비 거리 막대가 보여 주는 범위(m). 오른쪽 끝이 나.
+const ZOMBIE_TRACK_M = 200;
+
+type Zombie = { state: ZombieState; level: ZombieLevel; beacon: ZombieBeacon };
 
 type Preview = { kind: 'idle' } | { kind: 'searching' } | { kind: 'fix'; position: Position; accuracy: number };
 /** 이번 주 랭킹 추격: 출발 시점의 내 주간 거리 기준으로 앞 순위까지 남은 거리. 앞에 아무도 없으면 1위를 지키는 중. */
@@ -47,7 +65,7 @@ function previewCopy(preview: Preview) {
 
 type Props = {
   /** claim은 기록할 만큼 움직이지 않은 러닝(50m 미만)이면 null이고, 영토에도 더하지 않습니다. */
-  onFinish: (result: RunResult, claim: Claim | null) => void;
+  onFinish: (result: RunResult, claim: Claim | null, zombie: ZombieSummary | null) => void;
   /** 켜지면 바로 GPS 러닝을 시작하고 onAutoStarted로 알립니다. */
   autoStart?: boolean;
   onAutoStarted?: () => void;
@@ -96,6 +114,11 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const liveRef = useRef<HTMLElement>(null);
   const scrolledFor = useRef<string | null>(null);
   const lastPersist = useRef(0);
+  const [zombieConfig, setZombieConfig] = useState<ZombieConfig>(readZombieSettings);
+  const [usual, setUsual] = useState({ speed: FALLBACK_SPEED_MPS, fromRecords: false });
+  const usualRef = useRef(FALLBACK_SPEED_MPS);
+  const zombie = useRef<Zombie | null>(null);
+  const zombieKey = useRef('');
   const run = session.current;
   const phase = run?.phase ?? 'ready';
   const active = phase === 'running' || phase === 'paused';
@@ -154,6 +177,60 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     setChase(next);
   }
 
+  function changeZombie(next: ZombieConfig) {
+    setZombieConfig(next);
+    saveZombieSettings(next);
+  }
+
+  /** GPS는 내 평소 속도 × 단계로, 내 평소 속도를 넘지 않습니다. 데모만 예외로 재생 속도보다 조금 빠릅니다. */
+  function zombieSpeedFor(source: 'gps' | 'demo', level: ZombieLevel) {
+    return source === 'demo' ? DEMO_SPEED_MPS * DEMO_ZOMBIE_RATIO : zombieSpeed(usualRef.current, level);
+  }
+
+  function stopZombie() {
+    zombie.current?.beacon.stop();
+    zombie.current = null;
+    zombieKey.current = '';
+  }
+
+  function startZombie(current: RunningSession) {
+    stopZombie();
+    if (!zombieConfig.enabled) return;
+    const level = zombieConfig.level;
+    zombie.current = {
+      state: createZombie(zombieSpeedFor(current.source, level)), level,
+      // 워치 알림은 실제 GPS 러닝에서만. 진동은 haptic이 데모·모의 위치를 걸러 줍니다.
+      beacon: createZombieBeacon(zombieConfig, pattern => haptic(pattern, 0), current.source === 'gps'),
+    };
+  }
+
+  /** 좀비를 지금 러닝 시각까지 움직이고 알림을 내보냅니다. 화면에 보이는 값이 바뀌었으면 true. */
+  function moveZombie(current: RunningSession) {
+    const chaser = zombie.current;
+    if (!chaser || session.current !== current || current.phase === 'finished') return false;
+    const demo = current.source === 'demo';
+    // 평소 페이스를 늦게 불러와도 좀비가 출발할 때의 값을 씁니다.
+    if (chaser.state.phase === 'waiting') chaser.state.speed = zombieSpeedFor(current.source, chaser.level);
+    const events = stepZombie(chaser.state, {
+      elapsed: current.elapsed(demo ? simulatedClock.current : Date.now()),
+      distance: current.distance,
+      speed: current.speed,
+      paused: current.phase === 'paused',
+      signal: demo || (!current.waiting && Date.now() - lastFixAt.current <= ZOMBIE_STALE_MS),
+      maxStep: demo ? Infinity : undefined,
+    });
+    const { state } = chaser;
+    const gap = zombieGap(state, current.distance);
+    const chasing = state.phase === 'chasing' && !state.frozen;
+    chaser.beacon.update(chasing ? zoneFor(gap) : null, chasing ? gap : null, events);
+    const notice = events.filter(event => event.kind !== 'closer').at(-1);
+    if (notice) announce(zombieLine(notice));
+    const key = `${state.phase}|${state.frozen}|${state.phase === 'chasing' ? Math.round(gap) : Math.floor(state.lastAt ?? 0)}`;
+    if (key === zombieKey.current) return false;
+    zombieKey.current = key;
+    return true;
+  }
+
   useEffect(() => {
     if (!visible) return;
     render(value => value + 1);
@@ -173,7 +250,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [active]);
-  useEffect(() => () => { cleanup.current?.(); window.clearTimeout(status.current.timer); }, []);
+  useEffect(() => () => { cleanup.current?.(); window.clearTimeout(status.current.timer); zombie.current?.beacon.stop(); }, []);
   useEffect(() => { onActiveChange?.(active); }, [active, onActiveChange]);
   // 앱이 닫혀 멈춘 러닝이 있으면 일시정지 상태로 되살립니다.
   useEffect(() => {
@@ -228,6 +305,37 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     lastFresh.current = freshCount;
     onLiveClaim?.(previewOnly ? 0 : freshCount);
   }, [freshCount, previewOnly]);
+
+  // 좀비 속도의 기준인 평소 페이스: 이 기기와 계정에 남은 최근 GPS 러닝.
+  useEffect(() => {
+    if (!zombieConfig.enabled) return;
+    let alive = true;
+    const runs = new Map<string, PastPace>();
+    try {
+      for (const record of readRecords(recordKey(user?.id))) if (record.source === 'gps') runs.set(record.id, record);
+    } catch { /* 읽지 못한 기기 기록은 빼고 계산합니다. */ }
+    const apply = () => {
+      if (!alive) return;
+      const speed = usualSpeed([...runs.values()]);
+      usualRef.current = speed ?? FALLBACK_SPEED_MPS;
+      setUsual({ speed: usualRef.current, fromRecords: speed !== null });
+    };
+    apply();
+    if (token) getRunningRecords(token).then(list => {
+      for (const record of list) {
+        if (record.source !== 'demo') runs.set(record.id, { startedAt: record.started_at, distanceMeters: record.distance_m, durationSeconds: record.duration_s });
+      }
+      apply();
+    }, () => { /* 계정 기록을 못 불러오면 기기 기록만 씁니다. */ });
+    return () => { alive = false; };
+  }, [token, user?.id, zombieConfig.enabled]);
+
+  // 위치가 오지 않아도(신호 대기·끊김·일시정지) 좀비 상태와 진동 박자는 1초마다 따라갑니다.
+  useEffect(() => {
+    if (!active || !run || !zombie.current) return;
+    const timer = window.setInterval(() => { if (moveZombie(run)) draw(); }, 1000);
+    return () => window.clearInterval(timer);
+  }, [active, run]);
 
   // GPS 위치가 10초 넘게 오지 않으면 알립니다.
   useEffect(() => {
@@ -315,6 +423,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       haptic(HAPTIC.rankPassed, 0);
       updateChase({ ...chaseRef.current, targets: chaseRef.current.targets.slice(1), passed: target.rank });
     }
+    moveZombie(current);
   }
 
   function beginSession(current: RunningSession, text: string) {
@@ -331,6 +440,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     setSelecting(false);
     setReadyNote('');
     resetStatus(text);
+    startZombie(current);
   }
 
   function finish() {
@@ -353,7 +463,9 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     setConfirmEnd(false);
     resetStatus('');
     draw();
-    onFinish(result, claim);
+    const zombieSummary = zombie.current ? summarizeZombie(zombie.current.state, zombie.current.level) : null;
+    stopZombie();
+    onFinish(result, claim, zombieSummary);
     storeActiveRun(null);
   }
 
@@ -412,6 +524,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         if (current.points > 0) { finish(); setReadyNote(error.message); return; }
         cleanup.current?.(); cleanup.current = null;
         session.current = null;
+        stopZombie();
         storeActiveRun(null);
         resetStatus('');
         setReadyNote(error.message);
@@ -436,8 +549,8 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       const point = nextPoint();
       if (!point) { finish(); return; }
       const travelled = previous ? distanceBetween(previous, point) : 0;
-      simulatedClock.current += Math.max(1, travelled / 1.2 * 1000);
-      current.ingest({ position: point, accuracy: 1, timestamp: simulatedClock.current, speed: previous ? 1.2 : 0, simulated: true });
+      simulatedClock.current += Math.max(1, travelled / DEMO_SPEED_MPS * 1000);
+      current.ingest({ position: point, accuracy: 1, timestamp: simulatedClock.current, speed: previous ? DEMO_SPEED_MPS : 0, simulated: true });
       previous = point;
       position.current = point;
       afterMove(current, simulatedClock.current);
@@ -470,6 +583,18 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
 
   const distance = run?.distance ?? 0;
   const currentSpeed = run?.speed ?? 0;
+  const chaser = active ? zombie.current : null;
+  const zombieState = chaser?.state;
+  const zombieGapM = zombieState ? zombieGap(zombieState, distance) : 0;
+  const zombieTitle = !zombieState ? ''
+    : zombieState.phase === 'waiting' ? `좀비가 ${Math.max(1, Math.ceil(HEAD_START_S - (zombieState.lastAt ?? 0)))}초 뒤 출발해요`
+    : zombieState.phase === 'grace' ? `잡혔어요 · ${Math.max(1, Math.ceil(zombieState.graceUntil - (zombieState.lastAt ?? 0)))}초 뒤 다시 쫓아와요`
+    : `좀비까지 ${zombieGapM < 1000 ? `${Math.max(1, Math.round(zombieGapM))}m` : formatGap(zombieGapM)}`;
+  const zombieNote = !zombieState || zombieState.phase === 'waiting' || !zombieState.frozen ? ''
+    : zombieState.frozen === 'stopped' ? '신호 대기 보호 · 멈춘 동안 좀비도 멈춰요'
+    : zombieState.frozen === 'signal' ? '위치를 기다리는 동안 좀비도 멈춰요' : '일시정지 · 좀비도 멈췄어요';
+  const zombieDanger = zombieState?.phase === 'chasing' && !zombieState.frozen && zombieGapM < 40;
+  const zombieShare = Math.min(1, Math.max(0, zombieGapM) / ZOMBIE_TRACK_M);
   const livePace = currentSpeed >= MIN_PACE_SPEED_MPS ? pace({ distanceMeters: currentSpeed, durationSeconds: 1 }) : '—';
   const here = active && position.current ? Object.keys(cellsAlong([[position.current]]))[0] : null;
   const liveLabel = phase === 'paused' ? '일시정지' : searching ? '위치 찾는 중'
@@ -517,6 +642,20 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
           <span>{chase.passed ? `${chase.passed}위 거리 돌파 · 저장하면 ${chase.passed}위` : '1위를 지키는 중'}</span>
         </p>}
       </div>}
+      {chaser && zombieState && <div className={zombieDanger ? 'wr-zombie is-danger' : 'wr-zombie'}>
+        <p className="wr-chase-label">
+          <span>{zombieTitle}</span>
+          <small>{ZOMBIE_LEVELS[chaser.level].label}{zombieState.catches ? ` · 잡힘 ${zombieState.catches}` : ''}</small>
+        </p>
+        {zombieState.phase === 'chasing' && <div className="wr-chase-track wr-zombie-track" aria-hidden="true">
+          <span className="wr-chase-line">
+            <span style={{ transform: `scaleX(${zombieShare})` }} />
+            <i className="wr-zombie-mark" style={{ right: `${zombieShare * 100}%` }} />
+          </span>
+          <CourseMark kind="control" />
+        </div>}
+        {zombieNote && <p className="wr-zombie-note">{zombieNote}</p>}
+      </div>}
       {searching && !nativeTracking && <p className="wr-live-hint">화면을 켜 둔 채로 달려 주세요</p>}
       <p className="wr-live-message" role="status">{message}</p>
       {confirmEnd ? <InlineConfirm className="wr-live-confirm" message={confirm.message}
@@ -539,6 +678,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         러닝 시작
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" /></svg>
       </button>}
+      {!selecting && <ZombieSettings settings={zombieConfig} onChange={changeZombie} usual={usual} watchAvailable={watchAlertsAvailable} />}
       <details className="wr-demo" open={demoOpen} onToggle={event => { const open = event.currentTarget.open; setDemoOpen(open); if (!open) setSelecting(false); }}>
         <summary>데모 경로로 미리 달려보기</summary>
         <p className="wr-muted">지도에 두 곳 이상 찍으면 걷는 속도로 경로를 재생해요. {token ? '데모는 랭킹과 내 영토에 들어가지 않아요.' : '데모는 랭킹에 들어가지 않아요.'}</p>
