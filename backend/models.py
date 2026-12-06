@@ -1,11 +1,24 @@
 # 담당: 서솔빈
 # 사용자·로그인 세션·러닝 기록
 
+import math
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, text
+from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, event, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# 활동 지역 격자 크기(도). 0.02도는 위도 약 2.2km라 동네 수준만 드러나고 경로나 정확한 위치는 드러나지 않습니다.
+AREA_GRID_DEG = 0.02
+
+
+def area_center(value: float) -> float:
+    return round((math.floor(value / AREA_GRID_DEG) + 0.5) * AREA_GRID_DEG, 4)
+
+
+def area_cells_of(path: list | None) -> list[list[float]]:
+    """경로가 지나간 약 2km 격자 칸의 중심 좌표(중복 없음, 정렬)."""
+    return [list(cell) for cell in sorted({(area_center(lat), area_center(lng)) for lat, lng in path or []})]
 
 
 class Base(DeclarativeBase):
@@ -112,3 +125,11 @@ class Run(Base):
     speed_samples: Mapped[list] = mapped_column(
         JSON, default=list, server_default=text("'[]'")
     )
+    # 경로가 지나간 활동 지역 칸. 저장할 때 한 번 계산해 두어, 활동 지역 조회가 경로 전체를 읽지 않게 합니다.
+    area_cells: Mapped[list | None] = mapped_column(JSON(none_as_null=True), default=None)
+
+
+@event.listens_for(Run, "before_insert")
+def _fill_area_cells(mapper, connection, run: Run) -> None:
+    if run.area_cells is None:
+        run.area_cells = area_cells_of(run.path)

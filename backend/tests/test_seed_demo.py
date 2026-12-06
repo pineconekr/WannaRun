@@ -35,7 +35,7 @@ def test_reseeding_replaces_demo_runs_and_remove_spares_real_users(api):
     real, token, headers = register_and_login(client)
     client.post("/api/runs", json={
         "started_at": "2026-11-10T00:00:00Z", "ended_at": "2026-11-10T00:10:00Z",
-        "distance_m": 2000, "duration_s": 600, "path": [[35.1, 129.1], [35.11, 129.1]],
+        "distance_m": 2000, "duration_s": 600, "path": [[35.1, 129.1], [35.12, 129.1]],
     }, headers=headers)
 
     seed(engine, password="demo-password-1", now=NOW)

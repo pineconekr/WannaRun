@@ -1,33 +1,37 @@
 """Additive schema upgrade for PostgreSQL (Neon), preserving accounts/runs.
 
-Set DATABASE_URL and run ``uv run python -m backend.migrate`` (or
-``backend.init_db``). Rerunning is safe; no tables or records are
-dropped/rebuilt. Back up the database before upgrades.
+Set DATABASE_URL and run ``uv run python -m backend.migrate``. Rerunning is
+safe; no tables or records are dropped/rebuilt. Back up the database before
+upgrades.
 
 Existing records are classified as legacy because historical demo/GPS provenance
 cannot be established. The SQL source default remains legacy for unclassified
 SQL writers; API/ORM creates explicitly default to gps. Ranking and personal
 statistics count only positive-distance, positive-duration GPS runs. Calendar
-periods use the start timestamp and UTC Monday/month boundaries, end-exclusive.
+periods use the start timestamp and Korean (KST) Monday/month boundaries, end-exclusive.
 
 Competitive territory adds ``territory_owners`` (one current owner per cell) and
 the nullable ``users.territory_cleared_at``. When ``territory_owners`` is first
 created it is filled from the existing ``territory_cells`` rows in the same
 transaction; ``territory_cells`` itself is left untouched.
+
+``runs.area_cells`` caches each run's ~2km activity-area cells so the activity-area
+lookup never reads full paths; rows missing it are filled from their path here.
 """
 
 import argparse
 
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, select, text, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.schema import CreateColumn
 
-from backend.models import Base, Run, User
+from backend.models import Base, Run, User, area_cells_of
 
 ADDED_COLUMNS = {
-    "runs": (Run, ("title", "note", "source", "speed_samples")),
+    "runs": (Run, ("title", "note", "source", "speed_samples", "area_cells")),
     "users": (User, ("territory_cleared_at",)),
 }
+BACKFILL_BATCH = 200
 
 
 def migrate(engine: Engine) -> None:
@@ -59,6 +63,18 @@ def migrate(engine: Engine) -> None:
             from backend.territory import seed_owners
 
             seed_owners(connection)
+        _backfill_area_cells(connection)
+
+
+def _backfill_area_cells(connection) -> None:
+    while True:
+        rows = connection.execute(
+            select(Run.id, Run.path).where(Run.area_cells.is_(None)).limit(BACKFILL_BATCH)
+        ).all()
+        if not rows:
+            return
+        for run_id, path in rows:
+            connection.execute(update(Run).where(Run.id == run_id).values(area_cells=area_cells_of(path)))
 
 
 def main() -> None:

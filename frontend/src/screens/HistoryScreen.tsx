@@ -10,6 +10,7 @@ import { ApiError } from '../services/auth';
 import { cellsAlong, type Position } from '../services/territory';
 import type { SpeedSample } from '../services/tracking';
 import { formatKm, formatRunDate } from '../services/format';
+import { syncTerritory } from '../services/territorySync';
 
 type Source = 'gps' | 'demo' | 'legacy';
 type Item = {
@@ -194,6 +195,8 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
     if (item.deviceOnly) { removeRecords(recordKey(user?.id), [item.id]); return; }
     if (!token) throw new Error('로그인하면 삭제할 수 있어요.');
     await deleteRunningRecord(item.id, token);
+    // 지운 러닝이 차지했던 칸은 서버가 이전 주인에게 돌려주므로 내 영토를 다시 받아 옵니다.
+    syncTerritory(token).catch(() => { /* 다음에 앱을 열 때 다시 불러옵니다. */ });
     // 같은 러닝의 기기 사본이 '이 기기 기록'으로 되살아나지 않게 함께 지웁니다.
     const copies = records.filter(record => (record.serverId ?? record.id) === item.id).map(record => record.id);
     if (copies.length) removeRecords(recordKey(user?.id), copies);

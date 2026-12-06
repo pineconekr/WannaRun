@@ -14,8 +14,9 @@ export type Territory = Record<string, TerritoryCell>;
 /**
  * 한 번의 러닝 결과: 이번에 지나간 칸, 그중 새로 차지한 칸(경로 순서), 그중 다른 러너에게서 빼앗은 칸,
  * 전체 영토 칸 수, 저장 성공 여부. 빼앗은 칸은 지도에 보였던 다른 러너의 칸 기준이라 서버 값과 조금 다를 수 있습니다.
+ * preview면 영토에 더하지 않고 지나간 칸만 계산한 결과입니다(계정의 데모 러닝).
  */
-export type Claim = { cells: Territory; added: string[]; stolen: string[]; total: number; saved: boolean };
+export type Claim = { cells: Territory; added: string[]; stolen: string[]; total: number; saved: boolean; preview?: boolean };
 /** 지도 영역(도). 서버의 GET /territory와 같은 이름입니다. */
 export type Area = { south: number; west: number; north: number; east: number };
 
@@ -173,11 +174,13 @@ export function setAccountCells(ids: string[], lostCount = 0) {
   emit();
 }
 
-/** 이번 러닝의 경로를 화면의 영토에 더하고, 새로 차지한 칸을 돌려줍니다. 계정 영토는 러닝을 저장할 때 서버가 확정합니다. */
-export function claimTerritory(segments: Position[][]): Claim {
+/** 이번 러닝의 경로를 화면의 영토에 더하고, 새로 차지한 칸을 돌려줍니다. 계정 영토는 러닝을 저장할 때 서버가 확정합니다.
+ *  preview면 영토를 바꾸지 않고 지나간 칸만 돌려줍니다(서버가 데모 러닝으로는 칸을 주지 않습니다). */
+export function claimTerritory(segments: Position[][], preview = false): Claim {
   const before = snapshot();
   const visited = cellsAlong(segments);
   const added = Object.keys(visited).filter(id => !(id in before));
+  if (preview) return { cells: visited, added, stolen: [], total: Object.keys(before).length, saved: true, preview: true };
   const stolen = added.filter(id => id in rivals);
   const next = { ...before, ...visited };
   const saved = mode === 'account' ? true : saveGuest(next);

@@ -71,8 +71,8 @@ def _utc(value: datetime) -> datetime:
 
 
 def is_claimable(run: Run, cleared_at: datetime | None = None) -> bool:
-    """legacy·50m 미만 러닝과, 영토를 지우기 전에 시작한 러닝은 칸을 차지하지 않습니다."""
-    if run.source == "legacy" or run.distance_m < MIN_CLAIM_METERS or run.duration_s <= 0:
+    """GPS 러닝만 칸을 차지합니다. 데모(지도에 찍은 경로 재생)·legacy·50m 미만 러닝과, 영토를 지우기 전에 시작한 러닝은 빠집니다."""
+    if run.source != "gps" or run.distance_m < MIN_CLAIM_METERS or run.duration_s <= 0:
         return False
     return cleared_at is None or _utc(run.started_at) >= _utc(cleared_at)
 
@@ -150,19 +150,26 @@ class _Rebuild:
     owners: dict[str, dict] = field(default_factory=dict)
 
 
-def _replay(executor: Executor, keep: set[tuple[str, str]] | None = None) -> _Rebuild:
-    """모든 러닝을 시작 시각 순으로 다시 달려 칸 주인을 정합니다. keep이 있으면 그 (사용자, 칸)만 씁니다."""
+def _replay(
+    executor: Executor,
+    keep: set[tuple[str, str]] | None = None,
+    cells: set[str] | None = None,
+    users: set[str] | None = None,
+) -> _Rebuild:
+    """모든 러닝을 시작 시각 순으로 다시 달려 칸 주인을 정합니다.
+
+    keep이 있으면 그 (사용자, 칸)만, cells가 있으면 그 칸만, users가 있으면 그 사용자의 러닝만 씁니다.
+    """
     cleared = dict(executor.execute(select(User.id, User.territory_cleared_at)).tuples().all())
     result = _Rebuild()
-    runs = executor.execute(
-        select(Run.id, Run.user_id, Run.started_at, Run.distance_m, Run.duration_s, Run.source, Run.path)
-        .order_by(Run.started_at, Run.id)
-    )
-    for run in runs:
+    query = select(Run.id, Run.user_id, Run.started_at, Run.distance_m, Run.duration_s, Run.source, Run.path)
+    if users is not None:
+        query = query.where(Run.user_id.in_(users))
+    for run in executor.execute(query.order_by(Run.started_at, Run.id)):
         if not is_claimable(run, cleared.get(run.user_id)):
             continue
         for cell in cells_along(run.path or []):
-            if keep is not None and (run.user_id, cell) not in keep:
+            if (keep is not None and (run.user_id, cell) not in keep) or (cells is not None and cell not in cells):
                 continue
             result.visits.setdefault((run.user_id, cell), {
                 "user_id": run.user_id, "cell_id": cell, "first_run_id": run.id, "captured_at": run.started_at,
@@ -207,6 +214,26 @@ def seed_owners(executor: Executor) -> int:
     rebuilt = _replay(executor, keep)
     _write(executor, rebuilt, visits=False)
     return len(rebuilt.owners)
+
+
+def release_run(db: Session, run: Run) -> None:
+    """지운 러닝이 지나간 칸의 주인과 그 사용자의 지나간 칸 기록을 남은 러닝으로 다시 정합니다.
+
+    지운 러닝이 빼앗았던 칸은 그 전에 가장 늦게 지나간 러너에게 돌아갑니다. 러닝을 지운 뒤(flush 뒤) 부르고, 호출한 쪽이 commit합니다.
+    """
+    cells = set(cells_along(run.path or []))
+    if not cells:
+        return
+    # 이 칸들을 지나간 적 있는 사용자만 다시 달려 보면 됩니다(지나간 칸 기록은 차지할 때마다 남습니다).
+    users = {run.user_id}
+    for ids in _chunks(list(cells)):
+        users.update(db.scalars(select(TerritoryCell.user_id).where(TerritoryCell.cell_id.in_(ids)).distinct()))
+    rebuilt = _replay(db, cells=cells, users=users)
+    for ids in _chunks(list(cells)):
+        db.execute(delete(TerritoryOwner).where(TerritoryOwner.cell_id.in_(ids)))
+        db.execute(delete(TerritoryCell).where(TerritoryCell.user_id == run.user_id, TerritoryCell.cell_id.in_(ids)))
+    rebuilt.visits = {key: row for key, row in rebuilt.visits.items() if key[0] == run.user_id}
+    _write(db, rebuilt, visits=True)
 
 
 def count_cells(db: Session, user_id: str) -> int:

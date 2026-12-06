@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import h3
@@ -184,13 +185,32 @@ def test_runs_starting_at_the_same_time_go_to_the_larger_run_id(api):
     assert territory(client, bob)["total"] == 0
 
 
-def test_demo_runs_compete_like_gps_runs(api):
+def test_demo_runs_do_not_take_cells(api):
     client, _ = api
     _, _, alice = register_and_login(client, "alice_01")
     _, _, bob = register_and_login(client, "bob_0001")
     post_run(client, alice, EAST, **at(10))
     post_run(client, bob, EAST, source="demo", **at(11))
-    assert territory(client, alice)["total"] == 0
+    # 지도에 찍은 경로 재생으로는 남의 칸을 빼앗지 못하고 내 칸도 생기지 않습니다.
+    assert territory(client, alice)["total"] == len(cells_along(EAST))
+    assert territory(client, bob)["total"] == 0
+
+
+def test_deleting_a_run_returns_the_cells_it_took(api):
+    client, _ = api
+    _, _, alice = register_and_login(client, "alice_01")
+    _, _, bob = register_and_login(client, "bob_0001")
+    _, _, carol = register_and_login(client, "carol_01")
+    post_run(client, alice, EAST_LONGER, **at(10))
+    stolen = post_run(client, bob, EAST, **at(11))
+    post_run(client, carol, EAST[:1] + [[35.1688, 129.1270]], distance_m=110, **at(12))
+    carol_cells = set(territory(client, carol)["cells"])
+    assert client.delete(f"/api/runs/{stolen['id']}", headers=bob).status_code == 204
+    # 지운 러닝이 빼앗은 칸은 그 전 주인에게 돌아가고, 더 늦게 지나간 러너의 칸은 그대로입니다.
+    assert set(territory(client, alice)["cells"]) == set(cells_along(EAST_LONGER)) - carol_cells
+    assert territory(client, alice)["lost"] == len(carol_cells)
+    assert set(territory(client, carol)["cells"]) == carol_cells
+    assert territory(client, bob) == {"resolution": H3_RESOLUTION, "total": 0, "cells": [], "lost": 0}
 
 
 def test_clearing_frees_my_cells_and_older_runs_do_not_bring_them_back(api):
@@ -207,7 +227,8 @@ def test_clearing_frees_my_cells_and_older_runs_do_not_bring_them_back(api):
     # 지우기 전에 시작한 러닝을 늦게 올려도 영토가 되지 않고, 지운 뒤에 시작한 러닝은 다시 차지합니다.
     post_run(client, bob, EAST, **at(12))
     assert territory(client, bob)["total"] == 0
-    post_run(client, bob, EAST, started_at="2099-01-01T00:00:00Z", ended_at="2099-01-01T00:10:00Z")
+    start = datetime.now(timezone.utc) + timedelta(seconds=1)
+    post_run(client, bob, EAST, started_at=start.isoformat(), ended_at=(start + timedelta(minutes=5)).isoformat(), duration_s=300)
     assert territory(client, bob)["total"] == len(cells_along(EAST))
 
 

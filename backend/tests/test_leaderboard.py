@@ -6,8 +6,12 @@ from sqlalchemy.orm import Session
 from backend.leaderboard import utc_now
 from backend.main import app
 from backend.models import Run, User
+from backend.runs import run_clock
 from backend.tests.conftest import register_and_login
 from backend.tests.test_runs import RUN
+
+# 기간 경계 테스트는 미래 날짜의 기록도 올리므로, 기록 저장 쪽 시계는 그보다 뒤로 둡니다.
+FAR_FUTURE = datetime(2100, 1, 1, tzinfo=timezone.utc)
 
 
 def add_run(db, user_id, distance=1000, duration=300, source="gps", started_at=None):
@@ -72,6 +76,7 @@ def test_calendar_boundaries_are_kst_start_inclusive_end_exclusive(api, period, 
     client, _ = api
     _, _, headers = register_and_login(client)
     app.dependency_overrides[utc_now] = lambda: datetime.fromisoformat(now)
+    app.dependency_overrides[run_clock] = lambda: FAR_FUTURE
     start = datetime.fromisoformat(start)
     end = datetime.fromisoformat(end)
     for when, distance in (
@@ -84,14 +89,14 @@ def test_calendar_boundaries_are_kst_start_inclusive_end_exclusive(api, period, 
         local = when.astimezone(timezone.utc)
         response = client.post("/api/runs", headers=headers, json={
             **RUN, "started_at": local.isoformat(),
-            "ended_at": (local + timedelta(seconds=60)).isoformat(),
-            "distance_m": distance, "duration_s": 60,
+            "ended_at": (local + timedelta(seconds=1200)).isoformat(),
+            "distance_m": distance, "duration_s": 1200,
         })
         assert response.status_code == 201
     rows = client.get(f"/api/leaderboard?period={period}", headers=headers).json()["entries"]
     assert len(rows) == 1
     assert rows[0]["total_distance_m"] == 300
-    assert rows[0]["total_duration_s"] == 120 and rows[0]["run_count"] == 2
+    assert rows[0]["total_duration_s"] == 2400 and rows[0]["run_count"] == 2
     all_rows = client.get("/api/leaderboard?period=all", headers=headers).json()["entries"]
     assert all_rows[0]["total_distance_m"] == 20300
 
@@ -116,12 +121,13 @@ def test_monday_morning_kst_run_counts_in_new_week(api):
     _, _, headers = register_and_login(client)
     # Monday 2026-11-09 10:00 KST; the run at Monday 07:00 KST is Sunday 22:00 UTC.
     app.dependency_overrides[utc_now] = lambda: datetime(2026, 11, 9, 1, tzinfo=timezone.utc)
+    app.dependency_overrides[run_clock] = lambda: FAR_FUTURE
     for started_at, distance in (("2026-11-09T07:00:00+09:00", 500), ("2026-11-08T23:00:00+09:00", 9000)):
         start = datetime.fromisoformat(started_at)
         response = client.post("/api/runs", headers=headers, json={
             **RUN, "started_at": start.isoformat(),
-            "ended_at": (start + timedelta(seconds=60)).isoformat(),
-            "distance_m": distance, "duration_s": 60,
+            "ended_at": (start + timedelta(seconds=1200)).isoformat(),
+            "distance_m": distance, "duration_s": 1200,
         })
         assert response.status_code == 201
     rows = client.get("/api/leaderboard?period=week", headers=headers).json()["entries"]

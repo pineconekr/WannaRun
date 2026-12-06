@@ -200,7 +200,8 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
             ...metadata,
           }, token);
         } catch (reason) {
-          if (reason instanceof ApiError && reason.status === 422) throw new Error('기록이 너무 길어 계정에 올리지 못했어요. 이 기기에 저장할 수 있어요.');
+          // 서버가 기록을 받지 않은 까닭(길이·시각·거리)을 그대로 보여 줍니다.
+          if (reason instanceof ApiError && reason.status === 422) throw new Error(`${reason.message} 계정에 올리지 못해 이 기기에 저장할 수 있어요.`);
           if (reason instanceof ApiError && reason.status === 409) throw new Error('이 기록은 다른 계정에 이미 올라가 있어 올리지 못했어요. 이 기기에 저장할 수 있어요.');
           throw reason;
         }
@@ -232,17 +233,26 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   const visited = claim ? Object.keys(claim.cells).length : 0;
   const count = useCountUp(added, mapReady);
   const toAccount = Boolean(token && !localCopy);
-  const milestone = claim && added ? MILESTONES.find(mark => claim.total - added < mark && claim.total >= mark) : undefined;
-  const firstTerritory = Boolean(claim && added && claim.total === added);
+  // 데모(지도에 찍은 경로 재생)는 계정 영토가 되지 않아 지나간 칸만 미리 보여 줍니다.
+  const preview = Boolean(claim?.preview);
+  const milestone = claim && added && !preview ? MILESTONES.find(mark => claim.total - added < mark && claim.total >= mark) : undefined;
+  const firstTerritory = Boolean(claim && added && !preview && claim.total === added);
   const rankLine = impact && counted && (impact.before === null || impact.after < impact.before)
     ? impact.before === null ? `저장하면 이번 주 ${impact.after}위에 올라요` : `저장하면 이번 주 ${impact.before}위 → ${impact.after}위로 올라가요`
     : impact?.ahead ? `${impact.ahead.rank}위까지 ${formatGap(impact.ahead.gap)} 남았어요` : null;
 
   const claimSection = result && claim && <section className="wr-claim" aria-labelledby="claim-title">
     <TerritoryMap className="wr-claim-map" cells={claim.cells} fresh={claim.added} route={result.path} onReady={() => setMapReady(true)}
-      label={added ? `이번 러닝으로 새로 차지한 ${added}칸을 표시한 지도` : '이번 러닝 경로 지도'} />
+      label={added ? `이번 러닝${preview ? '이 지나간' : '으로 새로 차지한'} ${added}칸을 표시한 지도` : '이번 러닝 경로 지도'} />
     <div className="wr-claim-copy">
-      {added ? <>
+      {added && preview ? <>
+        <h2 id="claim-title">
+          <span aria-hidden="true"><CellCount className="wr-claim-count" value={count} signed /></span>
+          <span className="wr-sr">{added.toLocaleString('ko-KR')}칸</span>
+          지나갔어요
+        </h2>
+        <p>데모 러닝은 영토 경쟁에 들어가지 않아 내 땅은 그대로예요. GPS로 달리면 이 칸들이 내 땅이 돼요.</p>
+      </> : added ? <>
         <h2 id="claim-title">
           <span aria-hidden="true"><CellCount className="wr-claim-count" value={count} signed /></span>
           <span className="wr-sr">{added.toLocaleString('ko-KR')}칸</span>
@@ -265,7 +275,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   return <section className="wr-run-page" aria-labelledby="run-title">
     <h1 id="run-title">{result ? '러닝 결과' : '러닝'}</h1>
     {discarded && !result && <div className="wr-notice wr-undo" role="status">
-      <p>저장하지 않은 결과를 닫았어요.{discarded.claim.added.length > 0 ? ` 차지한 영토 ${discarded.claim.added.length.toLocaleString('ko-KR')}칸은 그대로 남아요.` : ''}</p>
+      <p>저장하지 않은 결과를 닫았어요.{discarded.claim.added.length > 0 && !discarded.claim.preview ? ` 차지한 영토 ${discarded.claim.added.length.toLocaleString('ko-KR')}칸은 그대로 남아요.` : ''}</p>
       <button type="button" className="wr-secondary-button" onClick={undoDiscard}>결과 되돌리기</button>
     </div>}
     <div hidden={Boolean(result)} className="wr-running-map">

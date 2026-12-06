@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -9,14 +10,15 @@ RUN = {
     "ended_at": "2026-10-26T09:30:00+09:00",
     "distance_m": 5000.0,
     "duration_s": 1800,
-    "path": [[35.1688, 129.1258], [35.17, 129.13]],
+    # 위도로 약 8km 곧게 뻗은 경로: 거리(5km)가 경로보다 길지 않게.
+    "path": [[35.1688, 129.1258], [35.2408, 129.1258]],
 }
 
 
 def test_save_list_and_read_own_runs(api):
     client, _ = api
     _, _, headers = register_and_login(client)
-    later = {**RUN, "started_at": "2026-10-27T09:00:00+09:00", "ended_at": "2026-10-27T09:10:00+09:00"}
+    later = {**RUN, "started_at": "2026-10-27T09:00:00+09:00", "ended_at": "2026-10-27T09:10:00+09:00", "duration_s": 600}
     first = client.post("/api/runs", headers=headers, json=RUN)
     second = client.post("/api/runs", headers=headers, json=later)
     assert first.status_code == 201 and second.status_code == 201
@@ -160,3 +162,27 @@ def test_owner_can_delete_run(api):
     assert client.delete(url, headers=owner).status_code == 204
     assert client.get(url, headers=owner).status_code == 404
     assert client.get("/api/runs", headers=owner).json() == []
+
+
+@pytest.mark.parametrize("changes,detail", [
+    # 미래 시각으로 칸을 영원히 지키지 못하게 합니다.
+    ({"started_at": "2099-01-01T00:00:00Z", "ended_at": "2099-01-01T00:30:00Z"}, "지금보다 늦어요"),
+    ({"duration_s": 3600}, "시작·종료 시각과 맞지 않아요"),
+    ({"distance_m": 20000.0}, "경로보다 길어요"),
+    ({"distance_m": 5000.0, "duration_s": 300, "ended_at": "2026-10-26T09:05:00+09:00"}, "너무 빨라요"),
+])
+def test_implausible_runs_are_rejected(api, changes, detail):
+    client, _ = api
+    _, _, headers = register_and_login(client)
+    response = client.post("/api/runs", headers=headers, json={**RUN, **changes})
+    assert response.status_code == 422
+    assert detail in response.json()["detail"]
+    assert client.get("/api/runs", headers=headers).json() == []
+
+
+def test_slightly_fast_device_clock_is_accepted(api):
+    client, _ = api
+    _, _, headers = register_and_login(client)
+    start = datetime.now(timezone.utc) - timedelta(minutes=25)
+    run = {**RUN, "started_at": start.isoformat(), "ended_at": (start + timedelta(minutes=30)).isoformat()}
+    assert client.post("/api/runs", headers=headers, json=run).status_code == 201

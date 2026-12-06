@@ -323,7 +323,17 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     cleanup.current?.(); cleanup.current = null;
     const result = current.finish(current.source === 'demo' ? simulatedClock.current : Date.now());
     if (simulatedGps.current) result.source = 'demo';
-    const claim = result.distanceMeters < MIN_CLAIM_METERS ? null : claimTerritory(current.pathSegments);
+    if (current.source === 'demo') {
+      // 데모는 재생 시계가 실제보다 빨리 가서 종료 시각이 미래가 됩니다. 실제로 끝난 지금에 맞춰 당깁니다(서버는 미래 기록을 받지 않아요).
+      const ahead = Date.parse(result.endedAt) - Date.now();
+      if (ahead > 0) {
+        result.startedAt = new Date(Date.parse(result.startedAt) - ahead).toISOString();
+        result.endedAt = new Date(Date.parse(result.endedAt) - ahead).toISOString();
+      }
+    }
+    // 계정의 데모 러닝은 서버가 영토로 받지 않으므로 지나간 칸만 미리 보여 줍니다.
+    const claim = result.distanceMeters < MIN_CLAIM_METERS ? null
+      : claimTerritory(current.pathSegments, Boolean(token) && result.source === 'demo');
     setConfirmEnd(false);
     resetStatus('');
     draw();

@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.migrate import migrate
-from backend.models import AuthSession, Run, TerritoryCell, TerritoryOwner, User
+from backend.models import AuthSession, Run, TerritoryCell, TerritoryOwner, User, area_cells_of
 from backend.territory import cells_along
 
 
@@ -68,6 +68,8 @@ def test_legacy_migration_preserves_accounts_sessions_and_records_and_is_rerunna
             assert run.source == "legacy"
             assert run.title == "오늘의 러닝" and run.note == "" and run.speed_samples == []
             assert run.path == path and run.distance_m == 1000 and run.duration_s == 300
+            # 활동 지역 칸은 기존 기록의 경로로 채웁니다.
+            assert run.area_cells == area_cells_of(path) == [[35.11, 129.11], [35.21, 129.19]]
             assert run.started_at == start.replace(tzinfo=None)
             assert run.ended_at == end.replace(tzinfo=None)
             # ORM/API writes are gps; unclassified direct SQL writers remain legacy.
