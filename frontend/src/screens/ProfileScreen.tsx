@@ -1,4 +1,5 @@
 import ProfileSetupScreen from './ProfileSetupScreen';
+import { ThemeSetting } from '../components/ThemeSetting';
 import { loadProfile, saveProfile, emptyProfile, type RunnerProfile } from '../services/profile';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -224,6 +225,7 @@ export default function ProfileScreen() {
     return <>
       <AuthScreen onSetupChange={setSettingUpProfile} />
       <div hidden={settingUpProfile} className="wr-page wr-profile wr-guest-territory"><TerritorySection territory={territory} account={false} /></div>
+      <div hidden={settingUpProfile} className="wr-page wr-profile wr-guest-territory"><ThemeSetting /></div>
     </>;
   }
   if (editingProfile) return <ProfileSetupScreen key={user.id} editing initial={profile ?? { ...emptyProfile, nickname: user.username }} error={profileError}
@@ -267,6 +269,7 @@ export default function ProfileScreen() {
         : <p className="wr-description">아직 집계된 러닝이 없어요. GPS 러닝을 마치고 계정에 저장하면 여기에 쌓여요.</p>}
     </section>
     <ProfileActivities key={user.id} userId={user.id} token={token} />
+    <ThemeSetting />
     {error && <p className="wr-error" role="alert">{error}</p>}
     {confirmClear && <InlineConfirm tone="danger" message={`영토 ${cellCount.toLocaleString('ko-KR')}칸을 모두 지울까요? 지운 칸은 주인 없는 빈 칸이 되고, 지금까지의 러닝으로는 되찾을 수 없어요. 되돌릴 수 없어요.`}
       cancelLabel="취소" confirmLabel="모두 지우기" onCancel={() => setConfirmClear(false)}

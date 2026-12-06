@@ -97,7 +97,7 @@
 /* 달린 횟수는 먹색 농도로: 없음 → 1회 → 2회 → 3회 이상 */
 .wr-calendar-day.level-0, .wr-calendar-legend .level-0 { background: var(--wr-canvas); }
 .wr-calendar-day.level-1, .wr-calendar-legend .level-1 { background: var(--wr-heat-1); color: var(--wr-ink); }
-.wr-calendar-day.level-2, .wr-calendar-legend .level-2 { background: var(--wr-axis); color: var(--wr-ink); font-weight: 700; }
+.wr-calendar-day.level-2, .wr-calendar-legend .level-2 { background: var(--wr-heat-2); color: var(--wr-ink); font-weight: 700; }
 .wr-calendar-day.level-3, .wr-calendar-legend .level-3 { background: var(--wr-ink); color: var(--wr-surface); font-weight: 700; }
 .wr-calendar-legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; color: var(--wr-muted); font-size: 12px; }
 .wr-calendar-legend span { display: inline-flex; align-items: center; gap: 4px; }
