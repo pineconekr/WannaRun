@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
+from backend.rules import MAX_UPLOAD_POINTS
+
 USERNAME_PATTERN = re.compile(r"[a-z0-9_]{4,20}")
 
 
@@ -70,9 +72,9 @@ class RunCreate(RunMetadata):
     ended_at: datetime
     distance_m: NonnegativeFloat
     duration_s: int = Field(ge=0)
-    path: list[Point] = Field(max_length=20000)
+    path: list[Point] = Field(max_length=MAX_UPLOAD_POINTS)
     source: RunSource = "gps"
-    speed_samples: list[SpeedSample] = Field(default_factory=list, max_length=20000)
+    speed_samples: list[SpeedSample] = Field(default_factory=list, max_length=MAX_UPLOAD_POINTS)
 
     @field_validator("started_at", "ended_at")
     @classmethod

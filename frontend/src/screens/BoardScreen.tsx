@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Polygon, useMap } from 'react-leaflet';
-import { latLngBounds, type LeafletEvent, type Path } from 'leaflet';
+import { latLngBounds } from 'leaflet';
 import { cellToBoundary } from 'h3-js';
 import { useAuth } from '../components/AuthProvider';
 import { authRequest } from '../services/auth';
@@ -13,6 +13,7 @@ type Region = { id: string; name: string; cells: number; runners: number; mine: 
 type Board = { updated_at: string; total_cells: number; runners: number; regions: Region[]; hexes: { h3: string; cells: number; mine: number }[] };
 
 const KOREA: Position = [36.4, 127.9];
+const DENSITY_LEVELS = 4;
 
 function FitHexes({ corners }: { corners: Position[] }) {
   const map = useMap();
@@ -59,17 +60,18 @@ export default function BoardScreen({ onLogin, onRun }: { onLogin: () => void; o
     return () => { active = false; };
   }, [token, attempt]);
 
-  const hexes = useMemo(() => (board?.hexes ?? []).map(hex => ({ ...hex, positions: cellToBoundary(hex.h3) as Position[] })), [board]);
+  const hexes = useMemo(() => {
+    const busiest = Math.max(1, ...(board?.hexes ?? []).map(hex => hex.cells));
+    return (board?.hexes ?? []).map(hex => {
+      const density = Math.max(1, Math.ceil(Math.sqrt(hex.cells / busiest) * DENSITY_LEVELS));
+      return { ...hex, positions: cellToBoundary(hex.h3) as Position[],
+        className: `wr-hex wr-board-hex is-d${density}${hex.mine > 0 ? '' : ' is-rival'}` };
+    });
+  }, [board]);
   const corners = useMemo(() => hexes.flatMap(hex => hex.positions), [hexes]);
-  const busiest = Math.max(1, ...hexes.map(hex => hex.cells));
   const myRegions = board?.regions.filter(region => region.mine > 0).length ?? 0;
   const occupied = board?.regions.filter(region => region.cells > 0) ?? [];
   const empty = (board?.regions.length ?? 0) - occupied.length;
-
-  const shade = (cells: number) => ({ add: (event: LeafletEvent) => {
-    const element = (event.target as Path).getElement() as SVGElement | undefined;
-    element?.style.setProperty('fill-opacity', String(0.12 + 0.5 * Math.sqrt(cells / busiest)));
-  } });
 
   return <section className="wr-page wr-board-page" aria-labelledby="board-title">
     <h1 id="board-title">전국 점령 상황판</h1>
@@ -87,8 +89,7 @@ export default function BoardScreen({ onLogin, onRun }: { onLogin: () => void; o
           <MapContainer center={KOREA} zoom={6} minZoom={5} maxZoom={MAX_ZOOM} attributionControl={false} style={{ height: '100%', width: '100%' }}>
             <FitHexes corners={corners} />
             <MapTiles />
-            {hexes.map(hex => <Polygon key={hex.h3} positions={hex.positions} interactive={false}
-              className={hex.mine > 0 ? 'wr-hex wr-board-hex' : 'wr-hex is-rival wr-board-hex'} eventHandlers={shade(hex.cells)} />)}
+            {hexes.map(hex => <Polygon key={`${hex.h3} ${hex.className}`} positions={hex.positions} interactive={false} className={hex.className} />)}
           </MapContainer>
         </div>
         {occupied.length === 0 ? <div className="wr-gate">

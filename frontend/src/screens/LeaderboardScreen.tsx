@@ -4,6 +4,7 @@ import { authRequest } from '../services/auth';
 import { RankingItem } from '../components/RankingItem';
 import { CellCount, ListSkeleton, RetryError } from '../components/ui';
 import { formatGap, formatHoursMinutes } from '../services/format';
+import { prefetch } from '../services/bestEffort';
 
 type Period = 'all' | 'week' | 'month';
 type Metric = 'distance' | 'territory';
@@ -35,7 +36,7 @@ function loadBoard(token: string, metric: Metric, period: Period): Promise<Resul
 }
 
 export function prefetchLeaderboard(token: string, userId: string) {
-  loadBoard(token, 'distance', 'week').then(value => cache.set(cacheKey(userId, 'distance', 'week'), value), () => {});
+  prefetch(loadBoard(token, 'distance', 'week').then(value => cache.set(cacheKey(userId, 'distance', 'week'), value)));
 }
 
 function metaFor(entry: Entry, entries: Entry[], self: boolean) {

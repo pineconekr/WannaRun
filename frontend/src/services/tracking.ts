@@ -1,4 +1,5 @@
 import type { LocationUpdate, LocationPosition } from './location';
+import { MAX_SPEED_MPS } from './rules';
 
 export type SpeedSample = { elapsed_s: number; mps: number };
 export type RunResult = {
@@ -21,7 +22,8 @@ export function distanceBetween(a: LocationPosition, b: LocationPosition): numbe
 }
 
 export const MAX_ACCURACY_M = 50;
-const MAX_SPEED_MPS = 10;
+export const MIN_MOVE_FLOOR_M = 3;
+export const MIN_MOVE_CEILING_M = 15;
 const MAX_GAP_S = 30;
 
 export function createRoutePlayer(route: LocationPosition[], stepMeters = 15): () => LocationPosition | null {
@@ -115,7 +117,7 @@ export class RunningSession {
     this.speed = update.speed !== null && Number.isFinite(update.speed) && update.speed >= 0
       ? update.speed : segment / dt;
     const travelled = this.distanceAnchor ? distanceBetween(this.distanceAnchor, update.position) : 0;
-    if (travelled >= 3) {
+    if (travelled >= Math.min(MIN_MOVE_CEILING_M, Math.max(MIN_MOVE_FLOOR_M, update.accuracy))) {
       this.distance += travelled;
       this.path.push(update.position);
       this.pathSegments.at(-1)?.push(update.position);

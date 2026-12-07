@@ -13,10 +13,6 @@ export function fetchRaids(token: string) {
   return authRequest<RaidReport>('/users/me/territory/raids', {}, token);
 }
 
-export function markRaidsSeen(token: string) {
-  return authRequest<void>('/users/me/territory/raids/seen', { method: 'POST' }, token);
-}
-
 export function setRaidTargets(ids: string[]) {
   targets = ids.length ? fromIds(ids) : EMPTY;
   listeners.forEach(listener => listener());

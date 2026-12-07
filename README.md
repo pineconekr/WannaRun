@@ -81,7 +81,7 @@ uv run python -m backend.seed_demo --remove --yes
 
 ## 주석 금지와 설계 결정
 
-코드에는 주석을 두지 않습니다. 이름·타입·테스트로 드러내고, 코드만 봐서는 알 수 없는 결정은 [docs/adr](docs/adr/README.md)에, 고쳐야 할 임시방편은 GitHub 이슈(`tech-debt` 라벨)에 남깁니다.
+코드에는 주석을 두지 않습니다. 이름·타입·테스트로 드러내고, 코드만 봐서는 알 수 없는 결정은 [docs/adr](docs/adr/README.md)에 남깁니다. 주석으로 변명하던 임시방편은 남겨 두지 않고 고칩니다.
 
 ```powershell
 cd frontend
@@ -89,7 +89,7 @@ npm.cmd run lint:comments   # 파일별 주석 수가 comment-baseline.json보�
 node ../scripts/comments.mjs --summary   # 주석 목록과 지우면 줄어드는 줄 수
 ```
 
-기준선은 줄기만 합니다(`node scripts/comments.mjs --ratchet`). 다시 정리할 때는 `/delete-comment` 스킬(`.claude/skills/delete-comment`)을 따릅니다.
+기준선은 줄기만 합니다(`node scripts/comments.mjs --ratchet`).
 
 ## API
 

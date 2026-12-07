@@ -17,14 +17,14 @@ function ZoomClass() {
   return null;
 }
 
-export function MapTiles({ onLoad }: { onLoad?: () => void }) {
+export function MapTiles({ onSettled }: { onSettled?: () => void }) {
   return <>
     <TileLayer
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · 타일 <a href="https://www.hotosm.org/">HOT</a> · <a href="https://openstreetmap.fr/">OSM France</a>'
       url="https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png"
       subdomains="abc"
       maxZoom={MAX_ZOOM}
-      eventHandlers={onLoad ? { load: onLoad } : undefined} />
+      eventHandlers={onSettled ? { load: onSettled, tileerror: onSettled } : undefined} />
     <AttributionControl position="bottomright" prefix={false} />
     <ZoomClass />
   </>;

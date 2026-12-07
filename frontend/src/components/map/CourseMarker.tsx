@@ -2,14 +2,13 @@ import React, { useMemo } from 'react';
 import { Marker } from 'react-leaflet';
 import { divIcon, latLng } from 'leaflet';
 import type { Position } from '../../services/territory';
+import { LOOP_METERS } from '../../services/rules';
 
 const SHAPES = {
   start: '<path d="M14 4.5 24.5 23H3.5Z" />',
   finish: '<circle cx="14" cy="14" r="10" /><circle cx="14" cy="14" r="5.5" />',
   loop: '<circle cx="14" cy="14" r="11.5" /><path d="M14 7.5 20 18H8Z" />',
 };
-
-const LOOP_METERS = 25;
 
 export function CourseMarker({ position, kind, label }: { position: Position; kind: keyof typeof SHAPES; label: string }) {
   const icon = useMemo(() => divIcon({

@@ -4,7 +4,9 @@ import { latLngBounds, type LeafletEvent, type Path } from 'leaflet';
 import { MapTiles, DEFAULT_CENTER, MAX_ZOOM } from './map/MapTiles';
 import TerritoryLayer from './map/TerritoryLayer';
 import { CellCount } from './ui';
-import { fetchRaids, markRaidsSeen, setRaidTargets, type RaidReport } from '../services/raids';
+import { fetchRaids, setRaidTargets, type RaidReport } from '../services/raids';
+import { isQueued, send } from '../services/outbox';
+import { LOADING, loadOptional, optionalValue, type OptionalData } from '../services/bestEffort';
 import { densestNeighbourhood, fromIds, useTerritory, type Territory } from '../services/territory';
 
 const REPLAY_MS = 2600;
@@ -42,21 +44,22 @@ function useReplayProgress(run: number) {
 const dateLabel = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
 
 export default function RaidReplay({ token, onReclaim }: { token: string; onReclaim: () => void }) {
-  const [report, setReport] = useState<RaidReport | null>(cached?.token === token ? cached.report : null);
-  const [dismissed, setDismissed] = useState(dismissedFor === token);
+  const [raids, setRaids] = useState<OptionalData<RaidReport>>(cached?.token === token ? { state: 'ready', value: cached.report } : LOADING);
+  const [dismissed, setDismissed] = useState(dismissedFor === token || isQueued('raidsSeen', token));
   const [run, setRun] = useState(0);
   const mine = useTerritory();
   const ordered = useRef<string[]>([]);
+  const report = optionalValue(raids);
 
   useEffect(() => {
-    if (report || dismissed) return;
+    if (raids.state !== 'loading' || dismissed) return;
     let active = true;
-    fetchRaids(token).then(next => {
-      cached = { token, report: next };
-      if (active) setReport(next);
-    }).catch(() => {});
+    loadOptional(fetchRaids(token), next => {
+      if (next.state === 'ready') cached = { token, report: next.value };
+      if (active) setRaids(next);
+    });
     return () => { active = false; };
-  }, [token, report, dismissed]);
+  }, [token, raids.state, dismissed]);
 
   const raided = useMemo(() => {
     ordered.current = report?.cells.map(cell => cell.cell_id) ?? [];
@@ -71,7 +74,7 @@ export default function RaidReplay({ token, onReclaim }: { token: string; onRecl
   function close(reclaim: boolean) {
     dismissedFor = token;
     setDismissed(true);
-    markRaidsSeen(token).catch(() => {});
+    send('raidsSeen', token);
     if (reclaim) { setRaidTargets(ordered.current); onReclaim(); }
   }
 

@@ -118,8 +118,10 @@
 .wr-zombie-alerts button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px 8px 12px; border: 1px solid var(--wr-border); border-radius: 999px; background: var(--wr-surface); color: var(--wr-muted); font: inherit; font-size: 14px; font-weight: 600; transition: background-color .15s, color .15s, border-color .15s; }
 .wr-zombie-alerts svg { width: 18px; height: 18px; }
 .wr-zombie-alerts [aria-pressed="true"] { border-color: var(--wr-ink); color: var(--wr-ink); font-weight: 700; }
+.wr-zombie-alerts button:disabled { border-style: dashed; color: var(--wr-muted); cursor: not-allowed; }
+.wr-zombie-blocked { margin: 8px 0 0; color: var(--wr-muted); font-size: 13px; line-height: 1.55; }
 @media (hover: hover) {
-  .wr-zombie-levels [aria-checked="false"]:hover, .wr-zombie-alerts button:hover { border-color: var(--wr-ink); }
+  .wr-zombie-levels [aria-checked="false"]:hover, .wr-zombie-alerts button:not(:disabled):hover { border-color: var(--wr-ink); }
 }
 
 .wr-footnote { margin: 20px 0 0; color: var(--wr-muted); font-size: 13px; line-height: 1.55; }

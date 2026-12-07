@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { cellToBoundary, cellToLatLng, cellToParent, greatCircleDistance, gridDisk, gridPathCells, isValidCell, latLngToCell } from 'h3-js';
+import {
+  cellToBoundary, cellToLatLng, cellToParent, getHexagonEdgeLengthAvg, greatCircleDistance, gridDisk, gridPathCells, isValidCell,
+  latLngToCell,
+} from 'h3-js';
+import { H3_RESOLUTION, MAX_GAP_METERS } from './rules';
+import { readJson, removeKey, writeJson } from './storage';
 
 export type Position = [number, number];
 export type TerritoryCell = { positions: Position[] };
@@ -7,9 +12,9 @@ export type Territory = Record<string, TerritoryCell>;
 export type Claim = { cells: Territory; added: string[]; stolen: string[]; total: number; saved: boolean; preview?: boolean };
 export type Area = { south: number; west: number; north: number; east: number };
 
-export const H3_RESOLUTION = 10;
-const MAX_GAP_METERS = 1000;
 const GUEST_STORAGE_KEY = 'wannarun-guest-territory-h3-v2';
+const INTERPOLATION_STEPS_PER_EDGE = 4;
+export const RIVAL_AREAS_KEPT = 6;
 
 const boundaries = new Map<string, TerritoryCell>();
 
@@ -45,6 +50,20 @@ export function densestNeighbourhood(cells: Territory) {
   return keys.filter(key => area.has(cellToParent(key, NEIGHBOURHOOD_RES))).map(key => cells[key]);
 }
 
+export function cellsBetween(start: Position, end: Position): string[] {
+  const stepMeters = getHexagonEdgeLengthAvg(H3_RESOLUTION, 'm') / INTERPOLATION_STEPS_PER_EDGE;
+  const steps = Math.max(1, Math.ceil(greatCircleDistance(start, end, 'm') / stepMeters));
+  const ids = new Set<string>();
+  for (let index = 0; index <= steps; index++) {
+    ids.add(latLngToCell(
+      start[0] + (end[0] - start[0]) * index / steps,
+      start[1] + (end[1] - start[1]) * index / steps,
+      H3_RESOLUTION,
+    ));
+  }
+  return [...ids];
+}
+
 export function cellsAlong(segments: Position[][]): Territory {
   const ids = new Set<string>();
   for (const route of segments) {
@@ -58,7 +77,8 @@ export function cellsAlong(segments: Position[][]): Territory {
         ids.add(previous);
         let between = [current];
         if (greatCircleDistance(previousPoint!, point, 'm') <= MAX_GAP_METERS) {
-          try { between = gridPathCells(previous, current); } catch {}
+          try { between = gridPathCells(previous, current); }
+          catch { between = cellsBetween(previousPoint!, point); }
         }
         for (const id of between) ids.add(id);
       }
@@ -76,30 +96,16 @@ let guestLoaded = false;
 let current: Territory = empty;
 let rivals: Territory = empty;
 let lost = 0;
-const MAX_RIVAL_CELLS = 20000;
+let rivalAreas: { area: Area; ids: string[] }[] = [];
 
 function emit() { listeners.forEach(listener => listener()); }
 
 function loadGuest() {
   guestLoaded = true;
-  try {
-    const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
-    const stored: unknown = raw === null ? [] : JSON.parse(raw);
-    current = Array.isArray(stored)
-      ? fromIds(stored.filter((id): id is string => typeof id === 'string' && isValidCell(id)))
-      : empty;
-  } catch {
-    current = empty;
-  }
-}
-
-function saveGuest(territory: Territory): boolean {
-  try {
-    window.localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(Object.keys(territory)));
-    return true;
-  } catch {
-    return false;
-  }
+  const stored = readJson<unknown>(GUEST_STORAGE_KEY, []);
+  current = Array.isArray(stored)
+    ? fromIds(stored.filter((id): id is string => typeof id === 'string' && isValidCell(id)))
+    : empty;
 }
 
 function snapshot(): Territory {
@@ -131,13 +137,20 @@ function inside(id: string, area: Area): boolean {
 
 export function replaceRivalArea(area: Area, ids: string[]) {
   if (mode !== 'account') return;
-  const kept = Object.keys(rivals).length + ids.length > MAX_RIVAL_CELLS ? [] : Object.keys(rivals).filter(id => !inside(id, area));
+  rivalAreas = [
+    ...rivalAreas.filter(({ area: old }) =>
+      !(area.south <= old.south && area.north >= old.north && area.west <= old.west && area.east >= old.east)),
+    { area, ids },
+  ].slice(-RIVAL_AREAS_KEPT);
+  const loaded = new Set(rivalAreas.flatMap(entry => entry.ids));
+  const kept = Object.keys(rivals).filter(id => loaded.has(id) && !inside(id, area));
   rivals = fromIds([...kept, ...ids.filter(id => !(id in current))]);
   emit();
 }
 
 function resetRivals() {
   rivals = empty;
+  rivalAreas = [];
   lost = 0;
 }
 
@@ -174,7 +187,7 @@ export function claimTerritory(segments: Position[][], preview = false): Claim {
   if (preview) return { cells: visited, added, stolen: [], total: Object.keys(before).length, saved: true, preview: true };
   const stolen = added.filter(id => id in rivals);
   const next = { ...before, ...visited };
-  const saved = mode === 'account' ? true : saveGuest(next);
+  const saved = mode === 'account' ? true : writeJson(GUEST_STORAGE_KEY, Object.keys(next));
   current = next;
   if (stolen.length) rivals = fromIds(Object.keys(rivals).filter(id => !(id in visited)));
   emit();
@@ -182,9 +195,7 @@ export function claimTerritory(segments: Position[][], preview = false): Claim {
 }
 
 export function clearLocalTerritory() {
-  if (mode === 'guest') {
-    try { window.localStorage.removeItem(GUEST_STORAGE_KEY); } catch {}
-  }
+  if (mode === 'guest') removeKey(GUEST_STORAGE_KEY);
   current = empty;
   lost = 0;
   emit();

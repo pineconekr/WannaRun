@@ -46,30 +46,38 @@ export function SpeedChart({ samples, averageMps, label = '속도 변화' }: Pro
   const multiplier = 3.6;
   const maxTime = Math.max(1, data.lastTime);
   const maxSpeed = Math.max(1, data.maximum * multiplier * 1.1);
-  const x = (time: number) => 48 + time / maxTime * 314;
-  const y = (mps: number) => 170 - mps * multiplier / maxSpeed * 134;
+  const x = (time: number) => time / maxTime * 100;
+  const y = (mps: number) => 100 - mps * multiplier / maxSpeed * 100;
   const points = data.points.map(sample => `${x(sample.elapsed_s)},${y(sample.mps)}`).join(' ');
   const peakKmh = data.maximum * 3.6;
   const showPeak = peakKmh - (averageMps ?? data.mean) * 3.6 >= 0.5;
+  const first = data.points[0];
 
   return <figure className="wr-speed-chart" aria-labelledby={`${id}-heading`}>
     <figcaption id={`${id}-heading`}>{label} ({unit})</figcaption>
     {data.count === 0 ? <p className="wr-muted">속도를 기록하지 않은 러닝이라 그래프가 없어요.</p> : <>
-      <svg viewBox="0 0 384 216" role="img" aria-labelledby={`${id}-title ${id}-description`}>
-        <title id={`${id}-title`}>{label} ({unit})</title>
-        <desc id={`${id}-description`}>가로축은 경과 시간(분:초), 세로축은 속도({unit})입니다. 실제 측정값 {data.count}개, 최고 속도 {(data.maximum * multiplier).toFixed(1)} {unit}.{data.count === 1 ? ' 한 번의 측정값을 점으로 표시합니다.' : ''}{data.count > 600 ? ' 구간별 실제 최솟값과 최댓값을 표시합니다.' : ''}</desc>
-        {[0, 0.5, 1].map(ratio => <g key={ratio}>
-          <line className="wr-chart-grid" x1="48" x2="362" y1={170 - ratio * 134} y2={170 - ratio * 134} />
-          <text className="wr-chart-num" x="40" y={174 - ratio * 134} textAnchor="end">{(maxSpeed * ratio).toFixed(1)}</text>
-        </g>)}
-        <path className="wr-chart-axis" d="M48 30V170H362" />
-        {[0, 0.5, 1].map(ratio => <text key={ratio} className="wr-chart-num" x={x(maxTime * ratio)} y="190" textAnchor={ratio === 0 ? 'start' : ratio === 1 ? 'end' : 'middle'}>{elapsedLabel(maxTime * ratio)}</text>)}
-        <text x="362" y="212" textAnchor="end">경과 시간 (분:초)</text>
-        {data.count > 1 ? <>
-          <polygon className="wr-chart-area" points={`${x(data.points[0].elapsed_s)},170 ${points} ${x(data.points[data.points.length - 1].elapsed_s)},170`} />
-          <polyline className="wr-chart-line" points={points} />
-        </> : <circle className="wr-chart-point" cx={x(data.points[0].elapsed_s)} cy={y(data.points[0].mps)} r="4" />}
-      </svg>
+      <div className="wr-chart">
+        <ol className="wr-chart-y" aria-hidden="true">
+          {[1, 0.5, 0].map(ratio => <li key={ratio}>{(maxSpeed * ratio).toFixed(1)}</li>)}
+        </ol>
+        <div className="wr-chart-plot">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-labelledby={`${id}-title ${id}-description`}>
+            <title id={`${id}-title`}>{label} ({unit})</title>
+            <desc id={`${id}-description`}>가로축은 경과 시간(분:초), 세로축은 속도({unit})입니다. 실제 측정값 {data.count}개, 최고 속도 {(data.maximum * multiplier).toFixed(1)} {unit}.{data.count === 1 ? ' 한 번의 측정값을 점으로 표시합니다.' : ''}{data.count > 600 ? ' 구간별 실제 최솟값과 최댓값을 표시합니다.' : ''}</desc>
+            {[0, 50].map(level => <line key={level} className="wr-chart-grid" x1="0" x2="100" y1={level} y2={level} />)}
+            {data.count > 1 && <>
+              <polygon className="wr-chart-area" points={`${x(first.elapsed_s)},100 ${points} ${x(data.points[data.points.length - 1].elapsed_s)},100`} />
+              <polyline className="wr-chart-line" points={points} />
+            </>}
+            <path className="wr-chart-axis" d="M0 0V100H100" />
+          </svg>
+          {data.count === 1 && <span className="wr-chart-point" style={{ left: `${x(first.elapsed_s)}%`, top: `${y(first.mps)}%` }} />}
+        </div>
+        <ol className="wr-chart-x" aria-hidden="true">
+          {[0, 0.5, 1].map(ratio => <li key={ratio}>{elapsedLabel(maxTime * ratio)}</li>)}
+        </ol>
+        <p className="wr-chart-x-title" aria-hidden="true">경과 시간 (분:초)</p>
+      </div>
       {showPeak && <p className="wr-muted">최고 {(data.maximum * multiplier).toFixed(1)} {unit}</p>}
     </>}
   </figure>;

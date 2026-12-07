@@ -20,20 +20,23 @@ import {
   usualSpeed, zombieGap, zombieLine, zombieSpeed, zoneFor,
   type PastPace, type ZombieLevel, type ZombieSettings as ZombieConfig, type ZombieState, type ZombieSummary,
 } from '../services/zombie';
-import { createZombieBeacon, watchAlertsAvailable, type ZombieBeacon } from '../services/zombieBeacon';
+import { createZombieBeacon, useAlertSupport, type AlertChannel, type ZombieBeacon } from '../services/zombieBeacon';
+import { MIN_CLAIM_METERS } from '../services/rules';
 export type { RunResult } from '../services/tracking';
 
 type Position = LocationPosition;
 const NO_CELLS: Territory = {};
 const MIN_PACE_SPEED_MPS = 0.5;
-const MIN_CLAIM_METERS = 50;
 const NOTICE_HOLD_MS = 8000;
 const STALE_FIX_S = 10;
 const PERSIST_MS = 3000;
 const DEMO_SPEED_MPS = 1.2;
-const DEMO_ZOMBIE_RATIO = 1.08;
 const ZOMBIE_STALE_MS = 5000;
 const ZOMBIE_TRACK_M = 200;
+const LOST_ALERT_COPY: Record<AlertChannel, string> = {
+  voice: '음성 안내가 나오지 않아요. 이번 러닝은 진동과 화면으로 알려요.',
+  watch: '워치로 알림을 보내지 못했어요. 이번 러닝은 휴대폰으로만 알려요.',
+};
 
 type Zombie = { state: ZombieState; level: ZombieLevel; beacon: ZombieBeacon };
 
@@ -97,8 +100,9 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const scrolledFor = useRef<string | null>(null);
   const lastPersist = useRef(0);
   const [zombieConfig, setZombieConfig] = useState<ZombieConfig>(readZombieSettings);
-  const [usual, setUsual] = useState({ speed: FALLBACK_SPEED_MPS, fromRecords: false });
+  const [usual, setUsual] = useState({ speed: FALLBACK_SPEED_MPS, fromRecords: false, serverMissed: false });
   const usualRef = useRef(FALLBACK_SPEED_MPS);
+  const { support: alertSupport, askWatch } = useAlertSupport();
   const zombie = useRef<Zombie | null>(null);
   const zombieKey = useRef('');
   const run = session.current;
@@ -162,7 +166,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   }
 
   function zombieSpeedFor(source: 'gps' | 'demo', level: ZombieLevel) {
-    return source === 'demo' ? DEMO_SPEED_MPS * DEMO_ZOMBIE_RATIO : zombieSpeed(usualRef.current, level);
+    return zombieSpeed(source === 'demo' ? DEMO_SPEED_MPS : usualRef.current, level);
   }
 
   function stopZombie() {
@@ -177,7 +181,10 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     const level = zombieConfig.level;
     zombie.current = {
       state: createZombie(zombieSpeedFor(current.source, level)), level,
-      beacon: createZombieBeacon(zombieConfig, pattern => haptic(pattern, 0), current.source === 'gps'),
+      beacon: createZombieBeacon({
+        settings: zombieConfig, support: alertSupport, vibrate: pattern => haptic(pattern, 0),
+        watch: current.source === 'gps', onLost: channel => announce(LOST_ALERT_COPY[channel]),
+      }),
     };
   }
 
@@ -210,7 +217,11 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     if (!visible) return;
     render(value => value + 1);
     const course = takeLoadedCourse();
-    if (course) { setDemoOpen(true); setReadyNote(`${course}를 데모 경로로 불러왔어요. 아래 데모 달리기 시작을 누르면 재생해요.`); }
+    if (course) {
+      setRoute(course.route);
+      setDemoOpen(true);
+      setReadyNote(`${course.name}를 데모 경로로 불러왔어요. 아래 데모 달리기 시작을 누르면 재생해요.`);
+    }
   }, [visible]);
   useEffect(() => {
     const updateRoute = () => setRoute(readCustomDemoRoute());
@@ -278,22 +289,20 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     if (!zombieConfig.enabled) return;
     let alive = true;
     const runs = new Map<string, PastPace>();
-    try {
-      for (const record of readRecords(recordKey(user?.id))) if (record.source === 'gps') runs.set(record.id, record);
-    } catch {}
-    const apply = () => {
+    for (const record of readRecords(recordKey(user?.id))) if (record.source === 'gps') runs.set(record.id, record);
+    const apply = (serverMissed: boolean) => {
       if (!alive) return;
       const speed = usualSpeed([...runs.values()]);
       usualRef.current = speed ?? FALLBACK_SPEED_MPS;
-      setUsual({ speed: usualRef.current, fromRecords: speed !== null });
+      setUsual({ speed: usualRef.current, fromRecords: speed !== null, serverMissed });
     };
-    apply();
+    apply(false);
     if (token) getRunningRecords(token).then(list => {
       for (const record of list) {
         if (record.source !== 'demo') runs.set(record.id, { startedAt: record.started_at, distanceMeters: record.distance_m, durationSeconds: record.duration_s });
       }
-      apply();
-    }, () => {});
+      apply(false);
+    }, () => apply(true));
     return () => { alive = false; };
   }, [token, user?.id, zombieConfig.enabled]);
 
@@ -325,7 +334,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
       navigator.wakeLock.request('screen').then(sentinel => {
         if (released) void sentinel.release(); else lock = sentinel;
-      }, () => {});
+      }, () => announce('화면 꺼짐 방지를 켜지 못했어요. 화면을 켜 둔 채로 달려 주세요.'));
     };
     acquire();
     document.addEventListener('visibilitychange', acquire);
@@ -334,8 +343,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
 
   function saveRoute(next: Position[]) {
     setRoute(next);
-    try { saveCustomDemoRoute(next); }
-    catch { setReadyNote('경로를 저장하지 못했어요. 이번 데모에는 그대로 쓸 수 있어요.'); }
+    if (!saveCustomDemoRoute(next)) setReadyNote('경로를 저장하지 못했어요. 이번 데모에는 그대로 쓸 수 있어요.');
   }
   const pickPoint = useCallback((p: Position) => saveRoute([...route, p]), [route]);
   const undoPoint = useCallback(() => saveRoute(route.slice(0, -1)), [route]);
@@ -439,7 +447,9 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         .sort((a, b) => a.gap - b.gap);
       if (!targets.length && mine?.rank !== 1) return;
       updateChase({ targets, passed: null });
-    }, () => {});
+    }, () => {
+      if (session.current === current && current.phase !== 'finished') announce('순위 정보를 불러오지 못해 이번 러닝은 순위 추격 없이 기록해요.');
+    });
   }
 
   function startGps() {
@@ -632,7 +642,8 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         러닝 시작
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" /></svg>
       </button>}
-      {!selecting && <ZombieSettings settings={zombieConfig} onChange={changeZombie} usual={usual} watchAvailable={watchAlertsAvailable} />}
+      {!selecting && <ZombieSettings settings={zombieConfig} onChange={changeZombie} usual={usual}
+        support={alertSupport} onAskWatch={() => void askWatch()} />}
       <details className="wr-demo" open={demoOpen} onToggle={event => { const open = event.currentTarget.open; setDemoOpen(open); if (!open) setSelecting(false); }}>
         <summary>데모 경로로 미리 달려보기</summary>
         <p className="wr-muted">지도에 두 곳 이상 찍으면 걷는 속도로 경로를 재생해요. {token ? '데모는 랭킹과 내 영토에 들어가지 않아요.' : '데모는 랭킹에 들어가지 않아요.'}</p>

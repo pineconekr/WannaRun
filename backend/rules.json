@@ -1,0 +1,9 @@
+{
+  "h3Resolution": 10,
+  "minClaimMeters": 50,
+  "maxGapMeters": 1000,
+  "maxAreaSpanDeg": 0.25,
+  "maxSpeedMps": 10,
+  "maxUploadPoints": 20000,
+  "loopMeters": 25
+}

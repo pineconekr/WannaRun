@@ -13,6 +13,8 @@ import HomeTab, { type RunStatus } from "./HomeTab";
 import { useTerritory } from "../services/territory";
 import { hasUnfinishedRun } from "../services/runRecords";
 import RaidReplay from "../components/RaidReplay";
+import StorageNotice from "../components/StorageNotice";
+import { prefetch } from "../services/bestEffort";
 
 const loadProfile = () => import("./ProfileScreen");
 const loadHistory = () => import("./HistoryScreen");
@@ -84,12 +86,12 @@ export default function HomeScreen() {
     showTab(tab);
   }
 
-  function prefetch(tab: NavigationTab) {
-    if (tab === "profile") void loadProfile();
-    if (tab === "history") void loadHistory();
-    if (tab === "board") void loadBoard();
+  function prefetchTab(tab: NavigationTab) {
+    if (tab === "profile") prefetch(loadProfile());
+    if (tab === "history") prefetch(loadHistory());
+    if (tab === "board") prefetch(loadBoard());
     if (!token || !user) return;
-    if (tab === "history" || tab === "profile") getRunningRecords(token).catch(() => {});
+    if (tab === "history" || tab === "profile") prefetch(getRunningRecords(token));
     if (tab === "leaderboard") prefetchLeaderboard(token, user.id);
   }
 
@@ -117,6 +119,7 @@ export default function HomeScreen() {
             <span key={hudCount} className="wr-hud-count"><CellCount value={hudCount} /></span>
           </button>
         </header>
+        <StorageNotice />
 
         <main className="wr-main">
           {(activeTab === "profile" || activeTab === "history") && <div className="wr-page wr-me-switch">
@@ -134,7 +137,7 @@ export default function HomeScreen() {
                 {token && <RaidReplay token={token} onReclaim={() => setActiveTab("run")} />}
                 <HomeTab ref={territorySection} runStatus={runStatus} onStart={startFromHome} onHistory={() => setActiveTab("history")}
                   onLeaderboard={() => setActiveTab("leaderboard")} onLogin={() => setActiveTab("profile")}
-                  onEvents={() => { void loadEvents(); setActiveTab("events"); }} onPrepare={() => setActiveTab("run")} />
+                  onEvents={() => { prefetch(loadEvents()); setActiveTab("events"); }} onPrepare={() => setActiveTab("run")} />
               </> : null}
           </Suspense>
           {runMounted && <div hidden={activeTab !== "run"}>
@@ -147,7 +150,7 @@ export default function HomeScreen() {
           activeTab={activeTab}
           runStatus={runStatus}
           onChange={setActiveTab}
-          onIntent={prefetch}
+          onIntent={prefetchTab}
         />
       </div>
     </div>

@@ -1,18 +1,17 @@
+import { LOOP_METERS } from "./rules";
+import { readJson, writeJson } from "./storage";
+
 export type DemoRoutePosition = [number, number];
 
 export const CUSTOM_DEMO_ROUTE_KEY = "wannarun-custom-demo-route-v1";
 export const CUSTOM_DEMO_ROUTE_EVENT = "wannarun:custom-demo-route-updated";
 
 export function readCustomDemoRoute(): DemoRoutePosition[] {
-  try {
-    const route = JSON.parse(localStorage.getItem(CUSTOM_DEMO_ROUTE_KEY) ?? "[]");
-    if (!Array.isArray(route)) return [];
-    return route.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))
-      ? route as DemoRoutePosition[]
-      : [];
-  } catch {
-    return [];
-  }
+  const route = readJson<unknown>(CUSTOM_DEMO_ROUTE_KEY, []);
+  if (!Array.isArray(route)) return [];
+  return route.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))
+    ? route as DemoRoutePosition[]
+    : [];
 }
 
 function distanceMeters(a: DemoRoutePosition, b: DemoRoutePosition) {
@@ -22,29 +21,30 @@ function distanceMeters(a: DemoRoutePosition, b: DemoRoutePosition) {
 }
 
 export function makeRoundTripRoute(route: DemoRoutePosition[]): DemoRoutePosition[] {
-  if (route.length < 2 || distanceMeters(route[0], route[route.length - 1]) <= 25) return route;
+  if (route.length < 2 || distanceMeters(route[0], route[route.length - 1]) <= LOOP_METERS) return route;
   return [...route, ...route.slice(0, -1).reverse()];
 }
 
-export function saveCustomDemoRoute(route: DemoRoutePosition[]) {
-  localStorage.setItem(CUSTOM_DEMO_ROUTE_KEY, JSON.stringify(route));
-  announceCustomDemoRouteChange();
+export function saveCustomDemoRoute(route: DemoRoutePosition[]): boolean {
+  const saved = writeJson(CUSTOM_DEMO_ROUTE_KEY, route);
+  if (saved) announceCustomDemoRouteChange();
+  return saved;
 }
 
 export function announceCustomDemoRouteChange() {
   window.dispatchEvent(new Event(CUSTOM_DEMO_ROUTE_EVENT));
 }
 
-let loadedCourse: string | null = null;
+type LoadedCourse = { name: string; route: DemoRoutePosition[] };
+let loadedCourse: LoadedCourse | null = null;
 
 export function loadCourseAsDemo(route: DemoRoutePosition[], name: string) {
-  loadedCourse = name;
+  loadedCourse = { name, route };
   saveCustomDemoRoute(route);
 }
 
-export function takeLoadedCourse() {
-  const name = loadedCourse;
+export function takeLoadedCourse(): LoadedCourse | null {
+  const course = loadedCourse;
   loadedCourse = null;
-  return name;
+  return course;
 }
-

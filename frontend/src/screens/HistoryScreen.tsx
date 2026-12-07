@@ -193,7 +193,7 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
     if (item.deviceOnly) { removeRecords(recordKey(user?.id), [item.id]); return; }
     if (!token) throw new Error('로그인하면 삭제할 수 있어요.');
     await deleteRunningRecord(item.id, token);
-    syncTerritory(token).catch(() => {});
+    void syncTerritory(token);
     const copies = records.filter(record => (record.serverId ?? record.id) === item.id).map(record => record.id);
     if (copies.length) removeRecords(recordKey(user?.id), copies);
     else window.dispatchEvent(new Event('wannarun:records'));

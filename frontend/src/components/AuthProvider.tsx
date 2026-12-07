@@ -1,46 +1,32 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ApiError, NetworkError, UNAUTHORIZED_EVENT, authRequest, type User } from '../services/auth';
 import { syncTerritory } from '../services/territorySync';
+import { readJson, readText, removeKey, writeJson, writeText } from '../services/storage';
+import { send, watchOutbox } from '../services/outbox';
 
 type Auth = {
   user: User | null; token: string | null; loading: boolean; error: string;
   offline: boolean;
   login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: () => void;
   retry: () => void;
 };
 const Context = createContext<Auth | null>(null);
-const key = 'wannarun.auth.token';
-function readToken() {
-  try {
-    const stored = localStorage.getItem(key);
-    if (stored) return stored;
-    const legacy = sessionStorage.getItem(key);
-    if (legacy) { localStorage.setItem(key, legacy); sessionStorage.removeItem(key); }
-    return legacy;
-  } catch { return null; }
-}
-function storeToken(token: string | null) {
-  try { if (token) localStorage.setItem(key, token); else localStorage.removeItem(key); } catch {}
-}
+const tokenKey = 'wannarun.auth.token';
 const userKey = 'wannarun.auth.user';
 function readUser(): User | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(userKey) ?? 'null');
-    return value && typeof value.id === 'string' && typeof value.username === 'string' ? value : null;
-  } catch { return null; }
-}
-function storeUser(user: User | null) {
-  try { if (user) localStorage.setItem(userKey, JSON.stringify(user)); else localStorage.removeItem(userKey); } catch {}
+  const value = readJson<Partial<User> | null>(userKey, null);
+  return value && typeof value.id === 'string' && typeof value.username === 'string' ? { id: value.id, username: value.username } : null;
 }
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(readToken);
+  const [token, setToken] = useState<string | null>(() => readText(tokenKey));
   const [user, setUser] = useState<User | null>(() => token ? readUser() : null);
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  function clear() { storeToken(null); storeUser(null); setToken(null); setUser(null); setOffline(false); }
+  function clear() { removeKey(tokenKey); removeKey(userKey); setToken(null); setUser(null); setOffline(false); }
+  useEffect(watchOutbox, []);
   useEffect(() => {
     const onUnauthorized = () => { clear(); setError(''); };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -57,7 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!token) { setLoading(false); return; }
     setLoading(true); setError('');
     authRequest<User>('/users/me', {}, token)
-      .then(value => { if (active) { setUser(value); storeUser(value); setOffline(false); } })
+      .then(value => { if (active) { setUser(value); writeJson(userKey, value); setOffline(false); } })
       .catch(reason => {
         if (!active) return;
         if (reason instanceof ApiError && reason.status === 401) clear();
@@ -67,17 +53,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token, attempt]);
-  useEffect(() => { syncTerritory(token).catch(() => {}); }, [token]);
+  useEffect(() => { void syncTerritory(token); }, [token]);
   async function login(username: string, password: string) {
     const result = await authRequest<{ access_token: string }>('/auth/login', {
       method: 'POST', body: JSON.stringify({ username, password }),
     });
-    storeToken(result.access_token); setToken(result.access_token); setError(''); setOffline(false);
+    writeText(tokenKey, result.access_token); setToken(result.access_token); setError(''); setOffline(false);
   }
-  async function logout() {
-    try { await authRequest('/auth/logout', { method: 'POST' }, token || undefined); }
-    catch {}
-    finally { clear(); setError(''); }
+  function logout() {
+    if (token) send('logout', token);
+    clear(); setError('');
   }
   return <Context.Provider value={{ user, token, loading, error, offline, login, logout,
     retry: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>;

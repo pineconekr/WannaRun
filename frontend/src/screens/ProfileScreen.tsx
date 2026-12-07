@@ -167,7 +167,6 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
 
 export default function ProfileScreen() {
   const { user, token, logout, loading, error: authError, retry } = useAuth();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [stats, setStats] = useState<PersonalStats | null>(() => token && statsCache?.token === token ? statsCache.stats : null);
   const [statsError, setStatsError] = useState('');
@@ -202,15 +201,6 @@ export default function ProfileScreen() {
     window.addEventListener('wannarun:records', refresh);
     return () => { active = false; window.removeEventListener('wannarun:records', refresh); };
   }, [token, attempt]);
-
-  async function signOut() {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try { await logout(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : '로그아웃하지 못했어요. 다시 시도해 주세요.'); }
-    finally { setBusy(false); }
-  }
 
   if (!user) {
     if (loading) return <section className="wr-account wr-page"><p className="wr-notice" role="status">로그인 정보를 확인하고 있어요…</p></section>;
@@ -275,7 +265,7 @@ export default function ProfileScreen() {
         clearTerritory(token).catch(reason => setError(reason instanceof Error ? reason.message : '영토를 지우지 못했어요. 다시 시도해 주세요.'));
       }} />}
     <div className="wr-profile-footer">
-      <button type="button" className="wr-text-button" disabled={busy} onClick={() => void signOut()}>{busy ? '로그아웃 중…' : '로그아웃'}</button>
+      <button type="button" className="wr-text-button" onClick={logout}>로그아웃</button>
       {cellCount > 0 && !confirmClear && <button type="button" className="wr-text-button wr-clear-button" onClick={() => setConfirmClear(true)}>영토 기록 지우기</button>}
     </div>
   </section>;

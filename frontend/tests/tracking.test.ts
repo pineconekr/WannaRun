@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RunningSession, createRoutePlayer, distanceBetween } from '../src/services/tracking.ts';
+import { MIN_MOVE_CEILING_M, RunningSession, createRoutePlayer, distanceBetween } from '../src/services/tracking.ts';
 
 const started = Date.parse('2026-11-07T00:00:00Z');
 const fix = (seconds: number, longitude: number, speed: number | null = null) => ({
@@ -133,4 +133,28 @@ test('a restored run is paused at the snapshot and does not count the time the a
   restored.ingest(fix(615, 129.0006));
   assert.equal(restored.finish(started + 620_000).durationSeconds, 20);
   assert.equal(RunningSession.restore({ id: 'x' }), null);
+});
+
+const metresPerLngDegree = distanceBetween([35, 129], [35, 130]);
+
+test('a standing runner whose fixes jitter inside their reported accuracy gains no distance', () => {
+  const run = new RunningSession('gps', started);
+  const latDegree = 1 / 111_195;
+  for (let i = 0; i < 60; i++) {
+    const angle = i * 2.4;
+    run.ingest({
+      ...fix(i, 129),
+      position: [35 + Math.sin(angle) * 5 * latDegree, 129 + Math.cos(angle) * 5 / metresPerLngDegree], accuracy: 12,
+    });
+  }
+  assert.equal(run.points, 60);
+  assert.equal(run.distance, 0);
+});
+
+test('a slow walker with a weak signal keeps accumulating, lagging by less than the noise ceiling', () => {
+  const run = new RunningSession('gps', started);
+  for (let i = 0; i <= 100; i++) run.ingest({ ...fix(i, 129 + i / metresPerLngDegree), accuracy: 40 });
+  const walked = distanceBetween([35, 129], [35, 129 + 100 / metresPerLngDegree]);
+  assert.ok(run.distance > 0);
+  assert.ok(walked - run.distance < MIN_MOVE_CEILING_M);
 });

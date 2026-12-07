@@ -10,9 +10,9 @@
         "dev:api": "uv run --project .. python -m uvicorn backend.main:app --app-dir .. --host 127.0.0.1 --port 8000",
         "typecheck": "tsc --noEmit",
         "lint:comments": "node ../scripts/comments.mjs --check",
-        "test:tracking": "node --experimental-strip-types --test tests/tracking.test.ts",
-        "test:territory": "node --experimental-strip-types --test tests/territory.test.ts",
-        "test:zombie": "node --experimental-strip-types --test tests/zombie.test.ts",
+        "test:tracking": "node --experimental-transform-types --import ./tests/resolveTs.mjs --test tests/tracking.test.ts",
+        "test:territory": "node --experimental-transform-types --import ./tests/resolveTs.mjs --test tests/territory.test.ts",
+        "test:zombie": "node --experimental-transform-types --import ./tests/resolveTs.mjs --test tests/zombie.test.ts",
         "android:sync": "npm run build && cap sync android",
         "android:open": "cap open android"
     },

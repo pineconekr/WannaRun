@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from backend.auth import CurrentSession, Db
 from backend.models import Run, User
+from backend.rules import MAX_SPEED_MPS
 from backend.schemas import RunCreate, RunPatch, RunResponse
 from backend.territory import claim_run, is_claimable, release_run
 
@@ -23,7 +24,6 @@ CLOCK_SKEW = timedelta(minutes=10)
 DURATION_SLACK_S = 60
 PATH_SLACK_RATIO = 1.25
 PATH_SLACK_M = 100
-MAX_AVG_SPEED_MPS = 10
 
 
 def path_length_m(path: list[tuple[float, float]]) -> float:
@@ -40,7 +40,7 @@ def check_plausible(data: RunCreate, now: datetime) -> None:
         reject("러닝 시간이 시작·종료 시각과 맞지 않아요.")
     if data.distance_m > path_length_m(data.path) * PATH_SLACK_RATIO + PATH_SLACK_M:
         reject("거리가 지나간 경로보다 길어요.")
-    if data.distance_m > data.duration_s * MAX_AVG_SPEED_MPS + PATH_SLACK_M:
+    if data.distance_m > data.duration_s * MAX_SPEED_MPS + PATH_SLACK_M:
         reject("평균 속도가 달리기로 보기에 너무 빨라요.")
 
 

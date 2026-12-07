@@ -3,15 +3,18 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import h3
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.models import Run, TerritoryCell, TerritoryOwner
-from backend.territory import H3_RESOLUTION, cells_along, rebuild_all
+from backend.rules import H3_RESOLUTION
+from backend.territory import cells_along, cells_between, rebuild_all
 from backend.tests.conftest import register_and_login
 
 EAST = [[35.1688, 129.1258], [35.1688, 129.1300]]
 EAST_LONGER = [[35.1688, 129.1258], [35.1688, 129.1340]]
+NEAR_PENTAGON = [[64.70235, 10.537953], [64.699115, 10.541021]]
 
 
 def post_run(client, headers, path, distance_m=380, source="gps", **extra):
@@ -49,6 +52,20 @@ def test_cells_match_the_frontend_golden_file():
 
 def test_gps_jump_does_not_fill_cells_in_between():
     assert len(cells_along([[35.1688, 129.1258], [35.30, 129.30]])) == 2
+
+
+def test_a_segment_h3_cannot_path_is_filled_by_interpolation():
+    start, end = (h3.latlng_to_cell(lat, lng, H3_RESOLUTION) for lat, lng in NEAR_PENTAGON)
+    with pytest.raises(h3.H3BaseException):
+        h3.grid_path_cells(start, end)
+    cells = cells_along(NEAR_PENTAGON)
+    assert cells == cells_between(*NEAR_PENTAGON)
+    assert cells[0] == start and cells[-1] == end and len(cells) > 2
+    assert all(h3.are_neighbor_cells(a, b) for a, b in zip(cells, cells[1:]))
+
+
+def test_interpolation_agrees_with_grid_path_on_an_ordinary_segment():
+    assert cells_between(*EAST) == cells_along(EAST)
 
 
 def test_run_claims_territory_and_later_run_only_adds_new_cells(api):

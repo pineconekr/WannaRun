@@ -1,10 +1,14 @@
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { setImmediate as settle } from 'node:timers/promises';
+import { gridPathCells, latLngToCell } from 'h3-js';
+import { H3_RESOLUTION } from '../src/services/rules.ts';
 import {
-  cellsAlong, claimTerritory, clearLocalTerritory, enterAccountMode, enterGuestMode, replaceRivalArea, setAccountCells,
-  type Position,
+  RIVAL_AREAS_KEPT, cellsAlong, cellsBetween, claimTerritory, clearLocalTerritory, enterAccountMode, enterGuestMode, replaceRivalArea,
+  setAccountCells, type Position,
 } from '../src/services/territory.ts';
+import { SYNC_RETRY_FIRST_MS, syncTerritory } from '../src/services/territorySync.ts';
 
 const store = new Map<string, string>();
 let full = false;
@@ -16,13 +20,32 @@ const localStorage = {
   },
   removeItem: (key: string) => { store.delete(key); },
 };
-Object.assign(globalThis, { window: Object.assign(new EventTarget(), { localStorage }) });
+const window = Object.assign(new EventTarget(), { localStorage });
+const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+Object.assign(globalThis, { localStorage, window, document });
 
 const GUEST_KEY = 'wannarun-guest-territory-h3-v2';
 const eastward: Position[] = [[35.1688, 129.1258], [35.1688, 129.1300]];
 const extended: Position[] = [[35.1688, 129.1258], [35.1688, 129.1340]];
 
-beforeEach(() => { full = false; enterGuestMode(); clearLocalTerritory(); store.clear(); });
+let online = true;
+let fetchCalls = 0;
+const serverCells = Object.keys(cellsAlong([extended]));
+globalThis.fetch = async () => {
+  fetchCalls += 1;
+  if (!online) throw new TypeError('Failed to fetch');
+  return new Response(JSON.stringify({ cells: serverCells, lost: 0 }), { status: 200 });
+};
+
+beforeEach(async () => {
+  full = false;
+  online = true;
+  fetchCalls = 0;
+  await syncTerritory(null);
+  clearLocalTerritory();
+  store.clear();
+});
+afterEach(() => syncTerritory(null));
 
 const golden: Record<string, { path: Position[]; cells: string[] }> =
   JSON.parse(readFileSync(new URL('./territory-golden.json', import.meta.url), 'utf8'));
@@ -35,6 +58,16 @@ test('cellsAlong matches the server cell-for-cell, in the same order', () => {
 
 test('a GPS jump over 1 km keeps only the two end cells', () => {
   assert.equal(Object.keys(cellsAlong([golden.jump.path])).length, 2);
+});
+
+test('a segment h3 cannot path is filled by the same interpolation as the server', () => {
+  const [start, end] = golden.pentagon.path;
+  assert.throws(() => gridPathCells(latLngToCell(start[0], start[1], H3_RESOLUTION), latLngToCell(end[0], end[1], H3_RESOLUTION)));
+  assert.deepEqual(cellsBetween(start, end), golden.pentagon.cells);
+});
+
+test('interpolation agrees with the h3 grid path on an ordinary segment', () => {
+  assert.deepEqual(cellsBetween(eastward[0], eastward[1]), Object.keys(cellsAlong([eastward])));
 });
 
 test('cells are hexagons with [lat, lng] vertices', () => {
@@ -140,4 +173,73 @@ test('server cells win over rival cells that turned out to be mine', () => {
   replaceRivalArea(wholeArea, mine);
   setAccountCells(mine, 3);
   assert.deepEqual(claimTerritory([eastward]).stolen, []);
+});
+
+function stolenAfterLoadingAreasElsewhere(count: number): number {
+  enterGuestMode();
+  enterAccountMode();
+  setAccountCells([]);
+  replaceRivalArea(wholeArea, Object.keys(cellsAlong([eastward])));
+  for (let index = 1; index <= count; index++) replaceRivalArea({ south: index, west: 10, north: index + 0.1, east: 10.1 }, []);
+  return claimTerritory([eastward]).stolen.length;
+}
+
+test('rival cells stay cached only while their map area is among the most recently loaded', () => {
+  const rivalCount = Object.keys(cellsAlong([eastward])).length;
+  assert.equal(stolenAfterLoadingAreasElsewhere(RIVAL_AREAS_KEPT - 1), rivalCount);
+  assert.equal(stolenAfterLoadingAreasElsewhere(RIVAL_AREAS_KEPT), 0);
+});
+
+test('a failed territory sync resolves false and retries by itself when the connection returns', async () => {
+  online = false;
+  assert.equal(await syncTerritory('token-a'), false);
+  assert.equal(claimTerritory([]).total, 0);
+  online = true;
+  window.dispatchEvent(new Event('online'));
+  await settle();
+  assert.equal(claimTerritory([]).total, serverCells.length);
+});
+
+test('a failed territory sync retries when the app becomes visible again', async () => {
+  online = false;
+  await syncTerritory('token-a');
+  online = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  assert.equal(claimTerritory([]).total, serverCells.length);
+});
+
+test('territory sync retries back off while the server stays unreachable', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    online = false;
+    await syncTerritory('token-a');
+    mock.timers.tick(SYNC_RETRY_FIRST_MS - 1);
+    await settle();
+    assert.equal(fetchCalls, 1);
+    mock.timers.tick(1);
+    await settle();
+    assert.equal(fetchCalls, 2);
+    mock.timers.tick(SYNC_RETRY_FIRST_MS * 2 - 1);
+    await settle();
+    assert.equal(fetchCalls, 2);
+    online = true;
+    mock.timers.tick(1);
+    await settle();
+    assert.equal(fetchCalls, 3);
+    assert.equal(claimTerritory([]).total, serverCells.length);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('signing out cancels a pending territory retry', async () => {
+  online = false;
+  await syncTerritory('token-a');
+  await syncTerritory(null);
+  online = true;
+  window.dispatchEvent(new Event('online'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  assert.equal(fetchCalls, 1);
 });

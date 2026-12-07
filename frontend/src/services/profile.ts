@@ -1,3 +1,5 @@
+import { readText, writeJson } from './storage';
+
 export type RunnerProfile = {
   nickname: string; birthday: string; height: string; weight: string;
   anonymous: boolean; hideSpecs: boolean;
@@ -5,15 +7,17 @@ export type RunnerProfile = {
 export const emptyProfile: RunnerProfile = { nickname: '', birthday: '', height: '', weight: '', anonymous: false, hideSpecs: true };
 const key = (id: string) => `wannarun.profile.v1.${id}`;
 export function loadProfile(id: string): RunnerProfile | null {
-  const raw = localStorage.getItem(key(id));
+  const raw = readText(key(id));
   if (!raw) return null;
-  const value = JSON.parse(raw);
+  let value;
+  try { value = JSON.parse(raw); }
+  catch { value = null; }
   if (!value || !['nickname', 'birthday', 'height', 'weight'].every(field => typeof value[field] === 'string') ||
     typeof value.anonymous !== 'boolean' || typeof value.hideSpecs !== 'boolean') throw new Error('프로필을 읽지 못했어요.');
   return value;
 }
 export function saveProfile(id: string, profile: RunnerProfile) {
-  localStorage.setItem(key(id), JSON.stringify(profile));
+  if (!writeJson(key(id), profile)) throw new Error('이 기기에 프로필을 저장하지 못했어요.');
 }
 export function profileErrors(value: RunnerProfile) {
   const errors: Partial<Record<keyof RunnerProfile, string>> = {};

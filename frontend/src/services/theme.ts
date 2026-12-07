@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { readText, removeKey, writeText } from './storage';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -8,10 +9,8 @@ const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set<() => void>();
 
 function readPreference(): ThemePreference {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === 'light' || stored === 'dark' ? stored : 'system';
-  } catch { return 'system'; }
+  const stored = readText(STORAGE_KEY);
+  return stored === 'light' || stored === 'dark' ? stored : 'system';
 }
 
 let preference = readPreference();
@@ -27,10 +26,8 @@ darkQuery.addEventListener('change', () => { if (preference === 'system') apply(
 
 export function setThemePreference(next: ThemePreference) {
   preference = next;
-  try {
-    if (next === 'system') localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, next);
-  } catch {}
+  if (next === 'system') removeKey(STORAGE_KEY);
+  else writeText(STORAGE_KEY, next);
   apply();
   listeners.forEach(listener => listener());
 }

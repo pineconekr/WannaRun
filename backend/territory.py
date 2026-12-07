@@ -1,3 +1,4 @@
+import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -11,17 +12,15 @@ from sqlalchemy.orm import Session
 from backend.auth import CurrentSession, Db
 from backend.board import mark_board_dirty
 from backend.models import Run, TerritoryCell, TerritoryOwner, User
+from backend.rules import H3_RESOLUTION, MAX_AREA_SPAN_DEG, MAX_GAP_METERS, MIN_CLAIM_METERS
 from backend.schemas import TerritoryAreaResponse, TerritoryRaidCell, TerritoryRaidsResponse, TerritoryResponse
 
-H3_RESOLUTION = 10
-MIN_CLAIM_METERS = 50
-MAX_GAP_METERS = 1000
 INSERT_CHUNK = 500
-MAX_AREA_SPAN_DEG = 0.25
 MAX_AREA_CELLS = 5000
 AREA_PAD_DEG = 0.001
 RAIDS_DEFAULT_WINDOW = timedelta(days=7)
 RAIDS_LIMIT = 400
+INTERPOLATION_STEPS_PER_EDGE = 4
 
 router = APIRouter(prefix="/api/users/me/territory", tags=["영토"])
 area_router = APIRouter(prefix="/api/territory", tags=["영토"])
@@ -30,6 +29,19 @@ area_router = APIRouter(prefix="/api/territory", tags=["영토"])
 class Executor(Protocol):
 
     def execute(self, statement, *args, **kwargs): ...
+
+
+def cells_between(start: Sequence[float], end: Sequence[float]) -> list[str]:
+    step_m = h3.average_hexagon_edge_length(H3_RESOLUTION, unit="m") / INTERPOLATION_STEPS_PER_EDGE
+    steps = max(1, math.ceil(h3.great_circle_distance(tuple(start), tuple(end), unit="m") / step_m))
+    cells: dict[str, None] = {}
+    for index in range(steps + 1):
+        cells.setdefault(h3.latlng_to_cell(
+            start[0] + (end[0] - start[0]) * index / steps,
+            start[1] + (end[1] - start[1]) * index / steps,
+            H3_RESOLUTION,
+        ))
+    return list(cells)
 
 
 def cells_along(path: Sequence[Sequence[float]]) -> list[str]:
@@ -47,7 +59,7 @@ def cells_along(path: Sequence[Sequence[float]]) -> list[str]:
                 try:
                     between = h3.grid_path_cells(previous, current)
                 except h3.H3BaseException:
-                    pass
+                    between = cells_between(previous_point, (lat, lng))
             for cell in between:
                 cells.setdefault(cell)
         previous, previous_point = current, (lat, lng)

@@ -15,6 +15,8 @@ import { CellCount } from '../components/ui';
 import { useCountUp } from '../hooks/useCountUp';
 import type { RunStatus } from './HomeTab';
 import { ZOMBIE_LEVELS, isZombieSummary, type ZombieSummary } from '../services/zombie';
+import { MAX_UPLOAD_POINTS } from '../services/rules';
+import { LOADING, loadOptional, optionalValue, type OptionalData } from '../services/bestEffort';
 
 type Props = {
   onHistory: () => void;
@@ -27,13 +29,12 @@ type Props = {
 type WeekBoard = { entries: { rank: number; user_id: string; total_distance_m: number }[] };
 type RankImpact = { before: number | null; after: number; weekMeters: number; ahead: { rank: number; gap: number } | null };
 
-const UPLOAD_LIMIT = 20_000;
 const MILESTONES = [1000, 500, 100, 50];
 
 function thinPath<T>(path: T[]): T[] {
-  if (path.length <= UPLOAD_LIMIT) return path;
-  const stride = (path.length - 1) / (UPLOAD_LIMIT - 1);
-  return Array.from({ length: UPLOAD_LIMIT }, (_, index) => path[Math.round(index * stride)]);
+  if (path.length <= MAX_UPLOAD_POINTS) return path;
+  const stride = (path.length - 1) / (MAX_UPLOAD_POINTS - 1);
+  return Array.from({ length: MAX_UPLOAD_POINTS }, (_, index) => path[Math.round(index * stride)]);
 }
 
 function defaultTitle(run: RunResult) {
@@ -102,8 +103,10 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   const [mapActive, setMapActive] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
   const [mapReady, setMapReady] = useState(false);
-  const [impact, setImpact] = useState<RankImpact | null>(null);
-  const [best, setBest] = useState<string | null>(null);
+  const [rankEstimate, setRankEstimate] = useState<OptionalData<RankImpact>>(LOADING);
+  const [comparison, setComparison] = useState<OptionalData<string | null>>(LOADING);
+  const impact = optionalValue(rankEstimate);
+  const best = optionalValue(comparison);
   const handledStart = useRef(startRequest);
   const savingRun = useRef<string | null>(null);
 
@@ -135,9 +138,8 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
   useEffect(() => {
     if (!counted || !token || !user) return;
     let active = true;
-    authRequest<WeekBoard>('/leaderboard?period=week', {}, token)
-      .then(board => { if (active) setImpact(rankImpact(board, user.id, counted.distanceMeters)); })
-      .catch(() => {});
+    loadOptional(authRequest<WeekBoard>('/leaderboard?period=week', {}, token)
+      .then(board => rankImpact(board, user.id, counted.distanceMeters)), next => { if (active) setRankEstimate(next); });
     return () => { active = false; };
   }, [counted?.id]);
 
@@ -149,8 +151,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
         .map(run => ({ distance: run.distance_m, duration: run.duration_s })))
       : Promise.resolve().then(() => readRecords(recordKey(user?.id)).filter(run => run.source === 'gps' && run.id !== counted.id)
         .map(run => ({ distance: run.distanceMeters, duration: run.durationSeconds })));
-    past.then(runs => { if (active) setBest(personalBest(counted, runs)); })
-      .catch(() => {});
+    loadOptional(past.then(runs => personalBest(counted, runs)), next => { if (active) setComparison(next); });
     return () => { active = false; };
   }, [counted?.id]);
 
@@ -158,7 +159,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
     savingRun.current = null;
     setResult(null); setClaim(null); setZombie(null); setSaved(false); setSaving(false); setError(''); setLocalCopy(false);
     setDiscarded(null); setTitle(''); setNote(''); setNoteOpen(false); setMapReady(false);
-    setImpact(null); setBest(null); setSession(value => value + 1);
+    setRankEstimate(LOADING); setComparison(LOADING); setSession(value => value + 1);
   }
 
   function discard() {
@@ -194,7 +195,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
           stored = await saveRunningRecord({
             id: result.id, started_at: result.startedAt, ended_at: result.endedAt,
             distance_m: result.distanceMeters, duration_s: result.durationSeconds,
-            path: thinPath(result.path), source: result.source, speed_samples: thinSamples(result.speedSamples, UPLOAD_LIMIT),
+            path: thinPath(result.path), source: result.source, speed_samples: thinSamples(result.speedSamples, MAX_UPLOAD_POINTS),
             ...metadata,
           }, token);
         } catch (reason) {
@@ -206,7 +207,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
           await updateRunningRecord(stored.id, metadata, token);
         }
         window.dispatchEvent(new Event('wannarun:records'));
-        syncTerritory(token).catch(() => {});
+        void syncTerritory(token);
         if (savingRun.current !== result.id) return;
         setResult(current => current?.id === result.id ? { ...current, serverId: stored.id } : current);
         if (impact && result.source === 'gps' && (impact.before === null || impact.after < impact.before)) buzz(HAPTIC.rankPassed);

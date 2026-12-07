@@ -3,23 +3,27 @@ import { Vibrate, VibrateOff, Volume2, VolumeX, Watch, type LucideIcon } from 'l
 import { CourseMark } from './ui';
 import { pace } from '../services/runRecords';
 import { GRACE_S, HEAD_START_S, SPAWN_GAP_M, ZOMBIE_LEVELS, ZOMBIE_LEVEL_ORDER, zombieSpeed, type ZombieSettings as Settings } from '../services/zombie';
+import type { AlertSupport } from '../services/zombieBeacon';
 
 type Props = {
   settings: Settings;
   onChange: (next: Settings) => void;
-  usual: { speed: number; fromRecords: boolean };
-  watchAvailable: boolean;
+  usual: { speed: number; fromRecords: boolean; serverMissed: boolean };
+  support: AlertSupport;
+  onAskWatch: () => void;
 };
 
 type AlertKey = 'haptics' | 'voice' | 'watch';
 
-export default function ZombieSettings({ settings, onChange, usual, watchAvailable }: Props) {
+export default function ZombieSettings({ settings, onChange, usual, support, onAskWatch }: Props) {
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
   const paceFor = (speed: number) => pace({ distanceMeters: speed, durationSeconds: 1 });
-  const alerts: { key: AlertKey; label: string; on: LucideIcon; off: LucideIcon }[] = [
-    { key: 'haptics', label: '진동', on: Vibrate, off: VibrateOff },
-    { key: 'voice', label: '음성', on: Volume2, off: VolumeX },
-    ...(watchAvailable ? [{ key: 'watch' as const, label: '워치', on: Watch, off: Watch }] : []),
+  const voiceBlocked = support.voice === 'missing';
+  const watchBlocked = support.watch !== 'ready' && support.watch !== 'checking';
+  const alerts: { key: AlertKey; label: string; on: LucideIcon; off: LucideIcon; blocked: boolean }[] = [
+    { key: 'haptics', label: '진동', on: Vibrate, off: VibrateOff, blocked: false },
+    { key: 'voice', label: '음성', on: Volume2, off: VolumeX, blocked: voiceBlocked },
+    ...(support.watch === 'unsupported' ? [] : [{ key: 'watch' as const, label: '워치', on: Watch, off: Watch, blocked: watchBlocked }]),
   ];
 
   return <details className="wr-demo wr-zombie-settings">
@@ -49,17 +53,24 @@ export default function ZombieSettings({ settings, onChange, usual, watchAvailab
       </div>
       <p className="wr-zombie-pace">{usual.fromRecords
         ? `최근 러닝의 평소 페이스 ${paceFor(usual.speed)}/km 기준이에요. 평소보다 빨리 쫓아오지 않아요.`
-        : `기록이 적어 평소 페이스를 ${paceFor(usual.speed)}/km로 잡았어요.`} 데모 재생에서는 조금 더 빨라요.</p>
+        : `기록이 적어 평소 페이스를 ${paceFor(usual.speed)}/km로 잡았어요.`}
+        {usual.serverMissed && ' 계정 기록을 불러오지 못해 이 기기 기록만 봤어요.'} 데모 재생에서는 재생 속도를 평소 페이스로 삼아요.</p>
 
       <div className="wr-zombie-alerts" role="group" aria-label="알림">
-        {alerts.map(({ key, label, on, off }) => {
-          const enabled = settings[key];
+        {alerts.map(({ key, label, on, off, blocked }) => {
+          const enabled = settings[key] && !blocked;
           const Icon = enabled ? on : off;
-          return <button key={key} type="button" aria-pressed={enabled} onClick={() => set({ [key]: !enabled })}>
+          return <button key={key} type="button" aria-pressed={enabled} disabled={blocked} onClick={() => set({ [key]: !enabled })}>
             <Icon aria-hidden="true" />{label}
           </button>;
         })}
       </div>
+      {voiceBlocked && <p className="wr-zombie-blocked">이 기기에서는 음성을 쓸 수 없어요. 진동과 화면으로 알려요.</p>}
+      {support.watch === 'ask' && <p className="wr-zombie-blocked">
+        알림을 허용하면 워치로 알려줘요. <button type="button" className="wr-link-button" onClick={onAskWatch}>알림 허용하기</button>
+      </p>}
+      {support.watch === 'denied' && <p className="wr-zombie-blocked">알림이 꺼져 있어 워치로 알릴 수 없어요. 휴대폰 설정에서 알림을 허용해 주세요.</p>}
+      {support.watch === 'missing' && <p className="wr-zombie-blocked">이 기기에서는 워치 알림을 보낼 수 없어요.</p>}
     </>}
   </details>;
 }

@@ -1,3 +1,4 @@
+import { readJson, writeJson } from './storage';
 
 export type ZombieLevel = 'walker' | 'runner' | 'sprinter';
 export const ZOMBIE_LEVELS: Record<ZombieLevel, { label: string; factor: number }> = {
@@ -12,24 +13,20 @@ export const DEFAULT_ZOMBIE_SETTINGS: ZombieSettings = { enabled: false, level: 
 const SETTINGS_KEY = 'wannarun.zombie.v1';
 
 export function readZombieSettings(): ZombieSettings {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Partial<ZombieSettings> | null;
-    if (!raw || typeof raw !== 'object') return DEFAULT_ZOMBIE_SETTINGS;
-    const flag = (value: unknown, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
-    return {
-      enabled: flag(raw.enabled, DEFAULT_ZOMBIE_SETTINGS.enabled),
-      level: raw.level && raw.level in ZOMBIE_LEVELS ? raw.level : DEFAULT_ZOMBIE_SETTINGS.level,
-      haptics: flag(raw.haptics, DEFAULT_ZOMBIE_SETTINGS.haptics),
-      voice: flag(raw.voice, DEFAULT_ZOMBIE_SETTINGS.voice),
-      watch: flag(raw.watch, DEFAULT_ZOMBIE_SETTINGS.watch),
-    };
-  } catch {
-    return DEFAULT_ZOMBIE_SETTINGS;
-  }
+  const raw = readJson<Partial<ZombieSettings> | null>(SETTINGS_KEY, null);
+  if (!raw || typeof raw !== 'object') return DEFAULT_ZOMBIE_SETTINGS;
+  const flag = (value: unknown, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
+  return {
+    enabled: flag(raw.enabled, DEFAULT_ZOMBIE_SETTINGS.enabled),
+    level: raw.level && raw.level in ZOMBIE_LEVELS ? raw.level : DEFAULT_ZOMBIE_SETTINGS.level,
+    haptics: flag(raw.haptics, DEFAULT_ZOMBIE_SETTINGS.haptics),
+    voice: flag(raw.voice, DEFAULT_ZOMBIE_SETTINGS.voice),
+    watch: flag(raw.watch, DEFAULT_ZOMBIE_SETTINGS.watch),
+  };
 }
 
 export function saveZombieSettings(settings: ZombieSettings) {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+  writeJson(SETTINGS_KEY, settings);
 }
 
 export const FALLBACK_SPEED_MPS = 1000 / 420;

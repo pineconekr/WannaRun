@@ -1,25 +1,54 @@
 import { authRequest } from './auth';
+import { MAX_AREA_SPAN_DEG } from './rules';
 import { clearLocalTerritory, enterAccountMode, enterGuestMode, replaceRivalArea, setAccountCells, type Area } from './territory';
 
-export const MAX_AREA_SPAN_DEG = 0.25;
+export const SYNC_RETRY_FIRST_MS = 2_000;
+export const SYNC_RETRY_MAX_MS = 60_000;
 
 let latest = 0;
 let generation = 0;
 let lastToken: string | null = null;
+let failures = 0;
+let cancelRetry = () => {};
 
-export async function syncTerritory(token: string | null): Promise<void> {
+function scheduleRetry(retry: () => void): () => void {
+  const delay = Math.min(SYNC_RETRY_MAX_MS, SYNC_RETRY_FIRST_MS * 2 ** (failures - 1));
+  const timer = setTimeout(retry, delay);
+  const retryWhenVisible = () => { if (document.visibilityState === 'visible') retry(); };
+  window.addEventListener('online', retry);
+  document.addEventListener('visibilitychange', retryWhenVisible);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener('online', retry);
+    document.removeEventListener('visibilitychange', retryWhenVisible);
+  };
+}
+
+export function syncTerritory(token: string | null): Promise<boolean> {
+  cancelRetry();
   const request = ++latest;
   if (token !== lastToken) {
     lastToken = token;
     generation++;
+    failures = 0;
   }
   if (!token) {
     enterGuestMode();
-    return;
+    return Promise.resolve(true);
   }
   enterAccountMode();
-  const result = await authRequest<{ cells: string[]; lost?: number }>('/users/me/territory', {}, token);
-  if (request === latest) setAccountCells(result.cells, result.lost ?? 0);
+  return authRequest<{ cells: string[]; lost?: number }>('/users/me/territory', {}, token).then(result => {
+    if (request !== latest) return false;
+    failures = 0;
+    setAccountCells(result.cells, result.lost ?? 0);
+    return true;
+  }, () => {
+    if (request === latest) {
+      failures++;
+      cancelRetry = scheduleRetry(() => { void syncTerritory(token); });
+    }
+    return false;
+  });
 }
 
 export async function loadRivalArea(token: string, area: Area): Promise<void> {

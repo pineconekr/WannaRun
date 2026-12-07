@@ -47,6 +47,10 @@
 
 .wr-main { flex: 1; min-width: 0; padding: 4px 20px 40px; container: main / inline-size; }
 
+.wr-storage-notice { display: flex; align-items: center; gap: 8px; margin: 0 20px 8px; padding-block: 6px; }
+.wr-storage-notice p { flex: 1; }
+.wr-storage-notice .wr-link-button { flex: none; }
+
 .wr-bottom-nav {
   position: sticky;
   z-index: 2000;
@@ -112,17 +116,19 @@
 @media (max-width: 380px) {
   .wr-main { padding-inline: 16px; }
   .wr-header { padding-inline: 16px; }
+  .wr-storage-notice { margin-inline: 16px; }
 }
 
 @media (min-width: 768px), (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
   .wr-home .wr-app {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     max-width: 1240px;
   }
   .wr-app > .wr-header { grid-column: 2; grid-row: 1; padding-inline: 28px max(28px, env(safe-area-inset-right)); }
-  .wr-app > .wr-main { grid-column: 2; grid-row: 2; padding: 4px max(28px, env(safe-area-inset-right)) 48px 28px; }
+  .wr-app > .wr-storage-notice { grid-column: 2; grid-row: 2; margin-inline: 28px max(28px, env(safe-area-inset-right)); }
+  .wr-app > .wr-main { grid-column: 2; grid-row: 3; padding: 4px max(28px, env(safe-area-inset-right)) 48px 28px; }
   .wr-app > .wr-bottom-nav {
     grid-column: 1;
     grid-row: 1 / -1;

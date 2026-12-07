@@ -33,9 +33,6 @@ type Props = {
 };
 
 const NO_RIVALS: Territory = {};
-
-const READY_FALLBACK_MS = 1200;
-
 const drawHandlers = {
   add: (event: LeafletEvent) => { (event.target as Path).getElement()?.setAttribute('pathLength', '1'); },
 };
@@ -46,11 +43,6 @@ export default function TerritoryMap({ cells, fresh, route, label, className = '
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const markReady = useRef(() => setReady(true)).current;
-
-  useEffect(() => {
-    const timer = window.setTimeout(markReady, READY_FALLBACK_MS);
-    return () => window.clearTimeout(timer);
-  }, [markReady]);
 
   useEffect(() => { if (ready) onReadyRef.current?.(); }, [ready]);
 
@@ -67,7 +59,7 @@ export default function TerritoryMap({ cells, fresh, route, label, className = '
       dragging={false} touchZoom={false} scrollWheelZoom={false} doubleClickZoom={false} boxZoom={false} keyboard={false}
       style={{ height: '100%', width: '100%' }}>
       <FitToContent points={points} />
-      <MapTiles onLoad={markReady} />
+      <MapTiles onSettled={markReady} />
       {route && route.length > 1 && <Polyline positions={route} className="wr-route is-draw" interactive={false} eventHandlers={drawHandlers} />}
       {route && route.length > 1 && <RouteEnds route={route} />}
       {showRivals && <RivalLoader />}

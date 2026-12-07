@@ -131,6 +131,11 @@
 .wr-board-map { height: clamp(260px, 42dvh, 380px); margin-top: 12px; }
 .wr-board-map .leaflet-container { height: 100%; }
 .wr-board-hex { stroke-width: 1; }
+.wr-board-hex.is-d1 { --wr-density: .24; }
+.wr-board-hex.is-d2 { --wr-density: .37; }
+.wr-board-hex.is-d3 { --wr-density: .5; }
+.wr-board-hex.is-d4 { --wr-density: .62; }
+.wr-board-map .leaflet-container .wr-hex.wr-board-hex { fill-opacity: var(--wr-density); }
 .wr-board-regions { margin: 8px 0 0; padding: 0; list-style: none; }
 .wr-board-region { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--wr-border); }
 .wr-board-region:first-child { border-top: 0; }
