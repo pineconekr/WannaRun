@@ -49,7 +49,7 @@
 
 .wr-storage-notice { display: flex; align-items: center; gap: 8px; margin: 0 20px 8px; padding-block: 6px; }
 .wr-storage-notice p { flex: 1; }
-.wr-storage-notice .wr-link-button { flex: none; }
+.wr-storage-notice .wr-link-button { flex: none; min-width: 44px; }
 
 .wr-bottom-nav {
   position: sticky;

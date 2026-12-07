@@ -100,7 +100,7 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const scrolledFor = useRef<string | null>(null);
   const lastPersist = useRef(0);
   const [zombieConfig, setZombieConfig] = useState<ZombieConfig>(readZombieSettings);
-  const [usual, setUsual] = useState({ speed: FALLBACK_SPEED_MPS, fromRecords: false, serverMissed: false });
+  const [usual, setUsual] = useState({ speed: FALLBACK_SPEED_MPS, fromRecords: false, serverMissed: false, loading: true });
   const usualRef = useRef(FALLBACK_SPEED_MPS);
   const { support: alertSupport, askWatch } = useAlertSupport();
   const zombie = useRef<Zombie | null>(null);
@@ -294,9 +294,10 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       if (!alive) return;
       const speed = usualSpeed([...runs.values()]);
       usualRef.current = speed ?? FALLBACK_SPEED_MPS;
-      setUsual({ speed: usualRef.current, fromRecords: speed !== null, serverMissed });
+      setUsual({ speed: usualRef.current, fromRecords: speed !== null, serverMissed, loading: false });
     };
-    apply(false);
+    if (token) setUsual(value => ({ ...value, loading: true }));
+    else apply(false);
     if (token) getRunningRecords(token).then(list => {
       for (const record of list) {
         if (record.source !== 'demo') runs.set(record.id, { startedAt: record.started_at, distanceMeters: record.distance_m, durationSeconds: record.duration_s });

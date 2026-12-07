@@ -275,7 +275,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
       <dl className="wr-zombie-stats">
         <div><dt>잡힘</dt><dd>{zombie.catches}<small>번</small></dd></div>
         <div><dt>따돌림</dt><dd>{zombie.escapes}<small>번</small></dd></div>
-        <div><dt>아슬아슬</dt><dd>{zombie.closest === null ? '—' : <>{zombie.closest}<small>m</small></>}</dd></div>
+        <div><dt>아슬아슬</dt><dd>{zombie.closest === null ? '–' : <>{zombie.closest}<small>m</small></>}</dd></div>
         <div><dt>최장 생존</dt><dd>{clock(zombie.bestSurvivalSeconds)}</dd></div>
       </dl>
     </> : <p>좀비가 출발하기 전에 끝났어요. 1분 넘게 달리면 좀비가 쫓아와요.</p>}
@@ -306,7 +306,6 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
     {result && claim && <div className="wr-result">
       {claimSection}
       {!saved && toAccount && rankLine && <p className="wr-rank-impact">{rankLine}</p>}
-      {zombieCard}
       <span className="wr-map-badge">{result.source === 'demo' ? '데모 · 순위 제외' : 'GPS 측정'}</span>
       <RunStats record={result} />
       <p className="wr-muted">{formatRunDate(result.startedAt)} 시작</p>
@@ -340,6 +339,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
       {saved
         ? <button type="button" className="wr-secondary-button" onClick={() => { reset(); setAutoStart(true); }}>새 러닝 시작</button>
         : <button type="button" className="wr-secondary-button" disabled={saving} onClick={discard}>저장하지 않고 닫기</button>}
+      {zombieCard}
       <SpeedChart samples={result.speedSamples} averageMps={result.durationSeconds > 0 ? result.distanceMeters / result.durationSeconds : 0} />
     </div>}
   </section>;

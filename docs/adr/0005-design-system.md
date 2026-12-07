@@ -23,7 +23,7 @@
 - 데모 경로를 찍는 동안에는 지도와 데모 조작부만 남기고, 데모 패널이 열려 있으면 러닝 시작 버튼을 보조 무게로 낮춘다. (`frontend/src/screens/MapScreen.tsx`)
 - 러닝 결과 버리기는 확인 대화상자 없이 바로 닫고, 잠깐 동안 되돌리기(undo)를 제공한다. (`frontend/src/screens/RunScreen.tsx`)
 - 결과 화면에서 저장 시 바뀔 순위는 칸 카드 바로 아래, 저장 버튼보다 먼저 둔다(가장 큰 저장 동기). (`frontend/src/screens/RunScreen.tsx`)
-- 결과 화면의 속도 그래프는 저장 버튼 뒤에 둔다. 저장 버튼이 화면 두 장 아래로 밀리지 않게 하기 위해서다. (`frontend/src/screens/RunScreen.tsx`)
+- 결과 화면의 좀비 카드와 속도 그래프는 저장 버튼 뒤에 둔다. 저장 버튼이 화면 두 장 아래로 밀리지 않게 하기 위해서다. (`frontend/src/screens/RunScreen.tsx`)
 - 거리는 km로 표기하고 천 단위 쉼표를 넣는다. 단일 러닝은 소수 2자리, 누적·합계는 소수 1자리로 보여준다. (`frontend/src/services/format.ts`)
 - 테마 선택값(system·light·dark)은 기기에만 저장하고, 실제 적용될 테마를 <html data-theme>에 기록한다. (`frontend/src/services/theme.ts`)
 - 첫 화면 깜빡임을 막기 위해 index.html의 인라인 스크립트가 같은 저장 키로 테마를 먼저 적용한다. 키를 바꾸면 양쪽을 함께 바꿔야 한다. (`frontend/src/services/theme.ts`)

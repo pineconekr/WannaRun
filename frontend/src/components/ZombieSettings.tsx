@@ -8,7 +8,7 @@ import type { AlertSupport } from '../services/zombieBeacon';
 type Props = {
   settings: Settings;
   onChange: (next: Settings) => void;
-  usual: { speed: number; fromRecords: boolean; serverMissed: boolean };
+  usual: { speed: number; fromRecords: boolean; serverMissed: boolean; loading: boolean };
   support: AlertSupport;
   onAskWatch: () => void;
 };
@@ -17,7 +17,7 @@ type AlertKey = 'haptics' | 'voice' | 'watch';
 
 export default function ZombieSettings({ settings, onChange, usual, support, onAskWatch }: Props) {
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
-  const paceFor = (speed: number) => pace({ distanceMeters: speed, durationSeconds: 1 });
+  const paceFor = (speed: number) => usual.loading ? '–' : pace({ distanceMeters: speed, durationSeconds: 1 });
   const voiceBlocked = support.voice === 'missing';
   const watchBlocked = support.watch !== 'ready' && support.watch !== 'checking';
   const alerts: { key: AlertKey; label: string; on: LucideIcon; off: LucideIcon; blocked: boolean }[] = [
@@ -51,8 +51,8 @@ export default function ZombieSettings({ settings, onChange, usual, support, onA
           <strong>{paceFor(zombieSpeed(usual.speed, level))}<small>/km</small></strong>
         </button>)}
       </div>
-      <p className="wr-zombie-pace">{usual.fromRecords
-        ? `최근 러닝의 평소 페이스 ${paceFor(usual.speed)}/km 기준이에요.`
+      <p className="wr-zombie-pace">{usual.loading ? '최근 기록에서 평소 페이스를 찾고 있어요…'
+        : usual.fromRecords ? `최근 러닝의 평소 페이스 ${paceFor(usual.speed)}/km 기준이에요.`
         : `기록이 적어 평소 페이스를 ${paceFor(usual.speed)}/km로 잡았어요.`}
         {usual.serverMissed && ' 계정 기록을 불러오지 못해 이 기기 기록만 봤어요.'}</p>
 

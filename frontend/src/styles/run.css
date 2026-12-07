@@ -117,11 +117,11 @@
 .wr-zombie-alerts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .wr-zombie-alerts button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px 8px 12px; border: 1px solid var(--wr-border); border-radius: 999px; background: var(--wr-surface); color: var(--wr-muted); font: inherit; font-size: 14px; font-weight: 600; transition: background-color .15s, color .15s, border-color .15s; }
 .wr-zombie-alerts svg { width: 18px; height: 18px; }
-.wr-zombie-alerts [aria-pressed="true"] { border-color: var(--wr-ink); color: var(--wr-ink); font-weight: 700; }
+.wr-zombie-alerts [aria-pressed="true"] { border-color: var(--wr-ink); background: var(--wr-ink); color: var(--wr-surface); font-weight: 700; }
 .wr-zombie-alerts button:disabled { border-style: dashed; color: var(--wr-muted); cursor: not-allowed; }
 .wr-zombie-blocked { margin: 8px 0 0; color: var(--wr-muted); font-size: 13px; line-height: 1.55; }
 @media (hover: hover) {
-  .wr-zombie-levels [aria-checked="false"]:hover, .wr-zombie-alerts button:not(:disabled):hover { border-color: var(--wr-ink); }
+  .wr-zombie-levels [aria-checked="false"]:hover, .wr-zombie-alerts button:not(:disabled):not([aria-pressed="true"]):hover { border-color: var(--wr-ink); }
 }
 
 .wr-footnote { margin: 20px 0 0; color: var(--wr-muted); font-size: 13px; line-height: 1.55; }
@@ -222,6 +222,9 @@
   .wr-live { padding: 18px 16px 18px; }
   .wr-live-stats { gap: 16px 8px; }
   .wr-live-stats > div:not(.wr-live-distance) dd:not(.wr-live-stolen) { font-size: 23px; }
+  .wr-zombie-levels button { justify-content: space-between; padding: 10px 8px; }
+  .wr-zombie-levels strong { font-size: 19px; }
+  .wr-zombie-levels small { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wr-live-dot, .wr-live-dot::after, .wr-live-claim dd.is-up { animation: none; }

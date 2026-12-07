@@ -217,10 +217,10 @@ export type ZombieSummary = {
 };
 
 export function summarizeZombie(state: ZombieState, level: ZombieLevel): ZombieSummary {
-  const closest = Math.min(state.closest ?? Infinity, state.phase === 'chasing' ? state.approachMin : Infinity);
+  const closest = Math.round(Math.min(state.closest ?? Infinity, state.phase === 'chasing' ? state.approachMin : Infinity));
   return {
     level, released: state.phase !== 'waiting', catches: state.catches, escapes: state.escapes,
-    closest: Number.isFinite(closest) ? Math.round(closest) : null,
+    closest: closest < SPAWN_GAP_M ? closest : null,
     bestSurvivalSeconds: Math.floor(state.bestSurvival), chaseSeconds: Math.floor(state.chaseSeconds),
   };
 }

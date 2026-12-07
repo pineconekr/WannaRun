@@ -93,6 +93,11 @@ test('escapes count only after a close call, and the closest call is remembered'
   assert.equal(summary.closest, 26);
 });
 
+test('a zombie that never gained on the runner leaves no close call', () => {
+  const { state } = chase(3, HEAD_START_S + 300, () => 5);
+  assert.equal(summarizeZombie(state, 'sprinter').closest, null);
+});
+
 test('voice thresholds are read once while closing, and again only after pulling away', () => {
   const state: ZombieState = createZombie(0);
   stepZombie(state, input(HEAD_START_S, 100));

@@ -88,6 +88,11 @@
   .wr-stats > div:not(.wr-stat-distance) dd { font-size: 21px; }
   .wr-stat-distance dd { font-size: 42px; }
 }
+@media (max-width: 360px) {
+  .wr-stats > div:not(.wr-stat-distance) + div:not(.wr-stat-distance) { padding-left: 8px; }
+  .wr-stats > div:not(.wr-stat-distance) dd { font-size: 18px; }
+  .wr-stats small { font-size: 11px; }
+}
 
 @container main (min-width: 640px) {
   .wr-result { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); column-gap: 20px; align-items: start; }
