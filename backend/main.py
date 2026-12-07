@@ -1,6 +1,3 @@
-# 담당: 서솔빈
-# FastAPI 앱 생성·API 연결·프론트 화면 제공
-
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -56,5 +53,4 @@ def database_health():
     return {"status": "ok"}
 
 
-# API 경로가 우선. 나머지 경로는 빌드된 프론트 화면 제공.
 app.frontend("/", directory=FRONTEND_DIST, check_dir=False)

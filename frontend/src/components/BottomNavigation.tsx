@@ -8,11 +8,9 @@ type Props = {
   activeTab: NavigationTab;
   runStatus: RunStatus;
   onChange: (tab: NavigationTab) => void;
-  /** 손가락이 닿는 순간(누르기 전) 불립니다. 그 화면의 데이터를 미리 받아 둡니다. */
   onIntent?: (tab: NavigationTab) => void;
 };
 
-// 가운데 '달리기'는 앱의 주 행동이라 크게 올려 둡니다. '나'는 기록과 프로필을 함께 담습니다.
 const items: { id: NavigationTab; label: string; Icon: LucideIcon; primary?: boolean }[] = [
   { id: "home", label: "홈", Icon: House },
   { id: "board", label: "상황판", Icon: MapIcon },
@@ -21,7 +19,6 @@ const items: { id: NavigationTab; label: string; Icon: LucideIcon; primary?: boo
   { id: "profile", label: "나", Icon: UserRound },
 ];
 
-/** 메뉴에 없는 하위 화면은 그 화면을 담은 메뉴를 현재 위치로 표시합니다. */
 function menuFor(tab: NavigationTab): NavigationTab {
   return tab === "history" ? "profile" : tab === "events" ? "home" : tab;
 }

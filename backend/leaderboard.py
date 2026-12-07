@@ -1,5 +1,3 @@
-"""Public totals only; periods follow the Korean calendar (KST) on run start, end-exclusive."""
-
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
@@ -17,12 +15,10 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-# Korea has no daylight saving time, so a fixed +09:00 offset equals Asia/Seoul.
 KST = timezone(timedelta(hours=9), "Asia/Seoul")
 
 
 def period_bounds(period: Period, now: datetime) -> tuple[datetime, datetime] | None:
-    """Week starts Monday 00:00 KST, month on the 1st 00:00 KST; returned in UTC."""
     bounds = _kst_bounds(period, now.astimezone(KST))
     if bounds is None:
         return None
@@ -68,7 +64,6 @@ def get_leaderboard(
     if bounds is not None:
         totals = totals.where(Run.started_at >= bounds[0], Run.started_at < bounds[1])
     totals = totals.subquery()
-    # Rank only by distance; usernames order tied rows without breaking the tie.
     ranked = select(
         func.rank().over(order_by=totals.c.total_distance_m.desc()).label("rank"),
         totals,
@@ -83,7 +78,6 @@ def get_leaderboard(
 
 @router.get("/territory", response_model=TerritoryLeaderboardResponse)
 def get_territory_leaderboard(db: Db, session: CurrentSession):
-    """지금 가진 칸 수 순위. 기간이 없습니다(빼앗기면 바로 줄어듭니다)."""
     totals = (
         select(User.id.label("user_id"), User.username, func.count(TerritoryOwner.cell_id).label("cells"))
         .join(TerritoryOwner, TerritoryOwner.user_id == User.id)

@@ -1,13 +1,3 @@
-"""전국 영토 현황판의 지역 이름표.
-
-칸 중심 좌표를 가장 가까운 기준점의 지역에 넣습니다. 행정구역 경계를 쓰지 않으므로 경계 근처 칸은
-옆 지역으로 들어갈 수 있는 어림값입니다. 큰 지역이나 다른 지역을 둘러싼 지역(경기·경북 등)은 기준점을
-여럿 두어 오차를 줄였습니다.
-
-부산 범위(BUSAN_BOX) 안의 칸은 부산 16개 구·군과 '부산'을 뺀 시·도 기준점(김해·양산 등) 가운데 가장
-가까운 곳으로, 밖의 칸은 17개 시·도 기준점 가운데 가장 가까운 곳으로 정합니다.
-"""
-
 import math
 from dataclasses import dataclass
 
@@ -16,12 +6,10 @@ from dataclasses import dataclass
 class Region:
     id: str
     name: str
-    # 지역 안의 기준점 (위도, 경도).
     anchors: tuple[tuple[float, float], ...]
 
 
 BUSAN_ID = "busan"
-# (남, 서, 북, 동) 위도·경도.
 BUSAN_BOX = (34.95, 128.75, 35.40, 129.35)
 
 BUSAN_DISTRICTS: tuple[Region, ...] = (
@@ -95,9 +83,7 @@ def _in_busan(lat: float, lng: float) -> bool:
 
 
 def region_of(lat: float, lng: float) -> Region:
-    """좌표에서 가장 가까운 기준점의 지역(어림값)."""
     candidates = _INSIDE_BUSAN if _in_busan(lat, lng) else PROVINCES
-    # 좁은 범위라 경도 차이에 cos(위도)를 곱한 평면 거리로 충분합니다.
     scale = math.cos(math.radians(lat))
     best, best_distance = candidates[0], math.inf
     for region in candidates:

@@ -10,7 +10,6 @@ RUN = {
     "ended_at": "2026-10-26T09:30:00+09:00",
     "distance_m": 5000.0,
     "duration_s": 1800,
-    # 위도로 약 8km 곧게 뻗은 경로: 거리(5km)가 경로보다 길지 않게.
     "path": [[35.1688, 129.1258], [35.2408, 129.1258]],
 }
 
@@ -25,7 +24,6 @@ def test_save_list_and_read_own_runs(api):
     saved = first.json()
     assert saved["distance_m"] == 5000.0 and saved["path"] == RUN["path"]
     listed = client.get("/api/runs", headers=headers).json()
-    # +09:00 입력은 같은 순간의 UTC로 저장·반환.
     assert saved["started_at"].startswith("2026-10-26T00:00:00")
     assert saved["started_at"].endswith(("Z", "+00:00"))
     assert [run["id"] for run in listed] == [second.json()["id"], saved["id"]]
@@ -165,7 +163,6 @@ def test_owner_can_delete_run(api):
 
 
 @pytest.mark.parametrize("changes,detail", [
-    # 미래 시각으로 칸을 영원히 지키지 못하게 합니다.
     ({"started_at": "2099-01-01T00:00:00Z", "ended_at": "2099-01-01T00:30:00Z"}, "지금보다 늦어요"),
     ({"duration_s": 3600}, "시작·종료 시각과 맞지 않아요"),
     ({"distance_m": 20000.0}, "경로보다 길어요"),

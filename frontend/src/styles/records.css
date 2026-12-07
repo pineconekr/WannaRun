@@ -1,15 +1,12 @@
-/* 기록 · 랭킹 · 프로필 · 대회 일정 */
 .wr-gate { margin-top: 24px; padding: 22px 20px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
 .wr-gate h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
 .wr-gate .wr-primary-button { margin-top: 20px; }
 
-/* 필터: 고른 것만 먹색으로 채웁니다(주황은 행동에만). */
 .wr-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 10px; }
 .wr-filters button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--wr-border); border-radius: 999px; background: var(--wr-surface); color: var(--wr-ink); font-size: 14px; font-weight: 600; transition: background-color .15s, border-color .15s; }
 .wr-filters button[aria-pressed="true"] { border-color: var(--wr-ink); background: var(--wr-ink); color: var(--wr-surface); font-weight: 700; }
 .wr-filters + .wr-filters { margin-top: 0; }
 
-/* 기록 카드 */
 .wr-history > h1 .wr-week-distance { font-size: 1.25em; }
 .wr-record-card { margin: 10px 0; padding: 14px 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); transition: border-color .15s; }
 .wr-record-card[open] { border-color: var(--wr-ink); }
@@ -38,7 +35,6 @@
 .wr-record-distance small { margin-left: 2px; color: var(--wr-muted); font-size: 13px; font-weight: 700; letter-spacing: 0; }
 .wr-record-body { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--wr-border); }
 .wr-record-body > .wr-stats { margin-top: 16px; }
-/* 펼친 기록 안에서는 수치·그래프가 카드 속 카드가 되지 않도록 면을 걷어 냅니다. */
 .wr-record-body > :is(.wr-stats, .wr-speed-chart) { padding-inline: 0; border: 0; border-radius: 0; background: none; }
 .wr-record-body > .wr-speed-chart { padding-top: 16px; padding-bottom: 0; border-top: 1px solid var(--wr-border); }
 .wr-record-map { height: 240px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius-control); }
@@ -51,7 +47,6 @@
 .wr-empty .wr-description { margin: 0; }
 .wr-empty .wr-primary-button { margin-top: 16px; }
 
-/* 랭킹 목록: 흰 면 하나에 가는 선으로 줄을 나눕니다. */
 .wr-ranking-list { margin: 12px 0 16px; padding: 0; overflow: hidden; border: 1px solid var(--wr-border); border-radius: var(--wr-radius-control); background: var(--wr-surface); list-style: none; }
 .wr-ranking-item + .wr-ranking-item { border-top: 1px solid var(--wr-border); }
 .wr-ranking-row {
@@ -95,11 +90,9 @@
 .wr-area-pin.is-l > span { width: 28px; height: 28px; }
 .wr-area-cluster { display: grid; place-items: center; border: 3px solid var(--wr-surface); border-radius: 50%; background: var(--wr-ink); box-shadow: var(--wr-float); color: var(--wr-surface); font-family: var(--wr-font-num); font-size: 18px; font-weight: 800; }
 
-/* 목록을 불러오는 동안 자리를 지키는 빈 줄 */
 .wr-race-ghost { min-height: 60px; background: linear-gradient(var(--wr-sunk), var(--wr-sunk)) 14px 50% / 55% 12px no-repeat; }
 .wr-race-ghost + .wr-race-ghost { border-top: 1px solid var(--wr-border); }
 
-/* 프로필 */
 .wr-personal-stats > .wr-description { margin: 8px 0 0; }
 .wr-profile-cells { margin-left: 6px; font-size: 20px; }
 .wr-profile-pitches { margin: 2px 0 0; }
@@ -110,7 +103,6 @@
 .wr-clear-button { color: var(--wr-muted); font-size: 14px; font-weight: 500; }
 .wr-clear-button:active:not(:disabled) { background: var(--wr-danger-tint); color: var(--wr-danger); }
 
-/* 부산 대회 일정 */
 .wr-back-button { margin: 4px 0 0 -6px; }
 .wr-back-button + h1 { margin-top: 4px; }
 .wr-event-list { margin: 20px 0; padding: 0; list-style: none; }
@@ -130,7 +122,6 @@
   .wr-record-card:not([open]):hover { border-color: var(--wr-field-border); }
 }
 
-/* 전국 점령 상황판 */
 .wr-board-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0 0; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
 .wr-board-stats > div { padding: 14px 12px; }
 .wr-board-stats > div + div { border-left: 1px solid var(--wr-border); }
@@ -149,12 +140,10 @@
 .wr-board-region-head strong { font-size: 16px; }
 .wr-board-region-head span { color: var(--wr-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .wr-board-region .wr-muted { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-/* 1위 러너의 점령 몫: 남이면 보라, 나면 초록(범례). */
 .wr-board-share { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: var(--wr-sunk); }
 .wr-board-share > span { display: block; height: 100%; background: var(--wr-rival); transform-origin: 0 50%; }
 .wr-board-share.is-mine > span { background: var(--wr-claim); }
 .wr-board-mine { flex: none; padding-top: 2px; font-size: 15px; }
 .wr-board-note { margin-top: 12px; font-size: 12px; }
 
-/* '나' 메뉴: 기록 · 프로필 전환. 화면 제목 위에 둡니다. */
 .wr-me-switch .wr-filters { margin: 8px 0 0; }

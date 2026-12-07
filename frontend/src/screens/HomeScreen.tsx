@@ -14,7 +14,6 @@ import { useTerritory } from "../services/territory";
 import { hasUnfinishedRun } from "../services/runRecords";
 import RaidReplay from "../components/RaidReplay";
 
-// 첫 화면(홈·러닝)에 필요 없는 화면은 따로 받아 첫 로딩을 줄입니다. 메뉴를 누르기 시작할 때(onIntent) 미리 받습니다.
 const loadProfile = () => import("./ProfileScreen");
 const loadHistory = () => import("./HistoryScreen");
 const loadEvents = () => import("./BusanEventsScreen");
@@ -26,7 +25,6 @@ const BoardScreen = lazy(loadBoard);
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** 저장된 칸 수가 늘면 이전 값에서 세어 올라갑니다. 줄거나 모션 감소 설정이면 바로 바꿉니다. */
 function useCountUp(target: number) {
   const [shown, setShown] = useState(target);
   const from = useRef(target);
@@ -47,12 +45,9 @@ function useCountUp(target: number) {
 
 export default function HomeScreen() {
   const { token, user } = useAuth();
-  // 앱이 닫혀 멈춘 러닝이나 저장하지 않은 결과가 있으면 러닝 탭에서 다시 시작합니다.
   const [activeTab, showTab] = useState<NavigationTab>(() => hasUnfinishedRun() ? "run" : "home");
-  // 처음 연 뒤에는 다른 탭으로 옮겨도 러닝 측정을 유지합니다.
   const [runMounted, setRunMounted] = useState(activeTab === "run");
   const [runStatus, setRunStatus] = useState<RunStatus>("ready");
-  // 홈의 시작 버튼이 누를 때마다 올리는 번호. 러닝 화면이 바뀐 번호를 보면 측정을 시작합니다.
   const [startRequest, setStartRequest] = useState(0);
   const [liveClaim, setLiveClaim] = useState(0);
   const territory = useTerritory();
@@ -65,7 +60,6 @@ export default function HomeScreen() {
   useEffect(() => { if (runStatus !== "active") setLiveClaim(0); }, [runStatus]);
   useEffect(() => { if (activeTab === "run") setRunMounted(true); }, [activeTab]);
 
-  // 탭을 바꾸면 새 화면은 맨 위부터 보입니다.
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
     window.scrollTo(0, 0);
@@ -77,8 +71,6 @@ export default function HomeScreen() {
     territorySection.current?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
   }, [scrollToTerritory, activeTab]);
 
-  // 탭 이동을 브라우저 기록에 남겨 뒤로가기(브라우저·Android 뒤로 버튼)가 앞 탭으로 돌아가게 합니다.
-  // 기록이 바닥나면(첫 화면) 브라우저는 페이지를, Android 앱은 앱을 닫습니다.
   useEffect(() => {
     history.replaceState({ ...history.state, wrTab: activeTab }, "");
     const back = (event: PopStateEvent) => showTab((event.state?.wrTab as NavigationTab | undefined) ?? "home");
@@ -97,7 +89,7 @@ export default function HomeScreen() {
     if (tab === "history") void loadHistory();
     if (tab === "board") void loadBoard();
     if (!token || !user) return;
-    if (tab === "history" || tab === "profile") getRunningRecords(token).catch(() => { /* 화면을 열면 다시 받습니다. */ });
+    if (tab === "history" || tab === "profile") getRunningRecords(token).catch(() => {});
     if (tab === "leaderboard") prefetchLeaderboard(token, user.id);
   }
 
@@ -127,7 +119,6 @@ export default function HomeScreen() {
         </header>
 
         <main className="wr-main">
-          {/* '나' 메뉴는 기록과 프로필을 함께 담습니다. */}
           {(activeTab === "profile" || activeTab === "history") && <div className="wr-page wr-me-switch">
             <div className="wr-filters" role="group" aria-label="나">
               <button type="button" aria-pressed={activeTab === "history"} onClick={() => setActiveTab("history")}>기록</button>

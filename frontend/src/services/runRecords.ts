@@ -1,6 +1,5 @@
 import type { RunResult } from './tracking';
 export type SavedRun = RunResult & { title: string; note: string };
-// Browser records are separated by account; they are never presented as server records.
 export function recordKey(userId?: string) { return `wannarun.records.v1.${userId ?? 'guest'}`; }
 export function readRecords(key: string): SavedRun[] {
   let raw: unknown;
@@ -24,15 +23,13 @@ export function readRecords(key: string): SavedRun[] {
     speedSamples: Array.isArray(value.speedSamples) ? value.speedSamples : [],
   }));
 }
-// 달리는 중인 러닝과 아직 저장하지 않은 결과. 앱이 닫혀도 다시 열면 이어서 보여줍니다.
 const ACTIVE_RUN_KEY = 'wannarun.activeRun.v1';
 const PENDING_RESULT_KEY = 'wannarun.pendingResult.v1';
 function readJson(key: string): unknown {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
 }
 function writeJson(key: string, value: unknown) {
-  // shortcut: 저장 공간이 꽉 차면 조용히 건너뜁니다. 그때도 화면의 러닝은 그대로라 잃는 것은 앱이 닫힐 때의 복구뿐입니다.
-  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* 위 참고 */ }
+  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
 export const readActiveRun = () => readJson(ACTIVE_RUN_KEY);
 export const storeActiveRun = (value: unknown) => writeJson(ACTIVE_RUN_KEY, value);
@@ -49,13 +46,11 @@ export function saveRecord(key: string, record: SavedRun) {
   }
   window.dispatchEvent(new Event('wannarun:records'));
 }
-/** 이 기기 기록에서 주어진 id들을 지웁니다(예: 계정으로 옮긴 게스트 기록). */
 export function removeRecords(key: string, ids: string[]) {
   const remove = new Set(ids);
   localStorage.setItem(key, JSON.stringify(readRecords(key).filter(item => !remove.has(item.id))));
   window.dispatchEvent(new Event('wannarun:records'));
 }
-/** 1시간 미만은 m:ss, 이상은 h:mm:ss. 좁은 실시간 계기판용. */
 export function clock(seconds: number) {
   const whole = Math.floor(seconds);
   const minutes = Math.floor(whole % 3600 / 60);

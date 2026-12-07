@@ -1,6 +1,3 @@
-# 담당: 서솔빈
-# 내 정보 조회 · 러너 활동 지역
-
 from collections import Counter
 
 from fastapi import APIRouter, HTTPException
@@ -44,10 +41,6 @@ def get_my_stats(db: Db, session: CurrentSession):
 
 @router.get("/{user_id}/areas", response_model=ActivityAreas)
 def get_activity_areas(user_id: str, db: Db, session: CurrentSession):
-    """랭킹에 집계되는 GPS 러닝이 지나간 지역을 약 2km 격자로 뭉뚱그려 돌려줍니다. 경로는 공개하지 않습니다.
-
-    격자 칸은 저장할 때 계산해 둔 Run.area_cells를 읽어, 경로 전체를 불러오지 않습니다.
-    """
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="러너를 찾을 수 없어요.")

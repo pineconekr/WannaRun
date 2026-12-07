@@ -20,13 +20,10 @@ export function distanceBetween(a: LocationPosition, b: LocationPosition): numbe
   return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(Math.max(0, 1 - x)));
 }
 
-/** 이보다 오차가 큰 위치는 기록하지 않습니다. */
 export const MAX_ACCURACY_M = 50;
-// 연속한 두 위치가 이보다 빠르거나 오래 떨어져 있으면 튄 값·끊김으로 보고 선을 잇지 않습니다.
 const MAX_SPEED_MPS = 10;
 const MAX_GAP_S = 30;
 
-// 데모 경로를 약 stepMeters 간격으로 필요할 때마다 생성. 긴 경로도 전체 점 배열을 미리 만들지 않음.
 export function createRoutePlayer(route: LocationPosition[], stepMeters = 15): () => LocationPosition | null {
   let started = false;
   let leg = 1;
@@ -46,8 +43,6 @@ export function createRoutePlayer(route: LocationPosition[], stepMeters = 15): (
   };
 }
 
-// 타이머 호출 횟수가 아니라 위치 측정 시각과 실제 경과 시간으로 계산.
-// GPS 러닝은 시작을 누른 때가 아니라 첫 위치가 잡힌 때부터 시간을 잽니다.
 export class RunningSession {
   id = crypto.randomUUID();
   phase: RunPhase = 'running';
@@ -71,7 +66,6 @@ export class RunningSession {
     this.started = started;
   }
 
-  /** GPS 러닝이 아직 첫 위치를 기다리는 중. 이때는 시간이 흐르지 않습니다. */
   get waiting() { return this.source === 'gps' && this.points === 0; }
 
   elapsed(now = Date.now()) {
@@ -102,7 +96,6 @@ export class RunningSession {
         !Number.isFinite(update.timestamp) || !Number.isFinite(update.accuracy) || update.accuracy < 0 || update.accuracy > MAX_ACCURACY_M ||
         !update.position.every(Number.isFinite) || Math.abs(update.position[0]) > 90 || Math.abs(update.position[1]) > 180) return false;
     if (this.waiting) {
-      // 첫 위치 전의 일시정지는 시작 전이므로 계산에서 뺍니다.
       this.started = update.timestamp;
       this.pausedMs = 0;
     }
@@ -113,7 +106,6 @@ export class RunningSession {
     const segment = previous ? distanceBetween(previous.position, update.position) : 0;
     const dt = previous ? (update.timestamp - previous.timestamp) / 1000 : 0;
     if (!previous || dt > MAX_GAP_S || segment / dt > MAX_SPEED_MPS) {
-      // 처음이거나 튄 위치: 거리·속도 기록 없이 새 구간을 시작합니다.
       this.path.push(update.position);
       this.pathSegments.push([update.position]);
       this.distanceAnchor = update.position;
@@ -122,7 +114,6 @@ export class RunningSession {
     }
     this.speed = update.speed !== null && Number.isFinite(update.speed) && update.speed >= 0
       ? update.speed : segment / dt;
-    // 작은 이동도 누적하되 3m 이상 진행한 때만 경로·거리에 반영.
     const travelled = this.distanceAnchor ? distanceBetween(this.distanceAnchor, update.position) : 0;
     if (travelled >= 3) {
       this.distance += travelled;
@@ -137,17 +128,14 @@ export class RunningSession {
     return true;
   }
 
-  /** 앱이 닫혀도 이어 갈 수 있게 저장할 값. 직전 위치는 버려, 복원 뒤 첫 위치는 새 구간으로 시작합니다. */
   snapshot(now = Date.now()): RunSnapshot {
     return {
       id: this.id, source: this.source, started: this.started, pausedMs: this.pausedMs,
-      // 달리던 중이면 저장한 순간에 멈춘 것으로 둡니다. 앱이 꺼져 있던 시간은 러닝 시간에 넣지 않습니다.
       pausedAt: this.pausedAt ?? now, distance: this.distance, points: this.points,
       path: this.path, pathSegments: this.pathSegments, samples: this.samples, lastTimestamp: this.lastTimestamp,
     };
   }
 
-  /** 저장해 둔 러닝을 일시정지 상태로 되살립니다. 값이 맞지 않으면 null. */
   static restore(data: unknown): RunningSession | null {
     const value = data as Partial<RunSnapshot> | null;
     if (!value || typeof value.id !== 'string' || (value.source !== 'gps' && value.source !== 'demo') ||

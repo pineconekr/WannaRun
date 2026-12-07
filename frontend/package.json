@@ -9,6 +9,7 @@
         "preview": "vite preview",
         "dev:api": "uv run --project .. python -m uvicorn backend.main:app --app-dir .. --host 127.0.0.1 --port 8000",
         "typecheck": "tsc --noEmit",
+        "lint:comments": "node ../scripts/comments.mjs --check",
         "test:tracking": "node --experimental-strip-types --test tests/tracking.test.ts",
         "test:territory": "node --experimental-strip-types --test tests/territory.test.ts",
         "test:zombie": "node --experimental-strip-types --test tests/zombie.test.ts",

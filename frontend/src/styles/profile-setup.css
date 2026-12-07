@@ -1,4 +1,3 @@
-/* 가입 직후 프로필 설정 · 프로필 수정 */
 .wr-home .wr-setup { padding-bottom: 48px; }
 .wr-setup > .wr-link-button { margin: 0 0 8px -4px; }
 .wr-setup-progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 28px; padding: 0; list-style: none; }
@@ -27,7 +26,6 @@
 .wr-setup-switch > span:first-child { min-width: 0; }
 .wr-setup-switch strong { display: block; font-size: 15px; }
 .wr-setup-switch small { display: block; margin-top: 2px; font-weight: 400; }
-/* 스위치는 입력칸 크기를 따르지 않고 자기 터치 영역을 씁니다. */
 .wr-home .wr-form .wr-setup-switch input { position: absolute; right: 0; width: 52px; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; }
 .wr-setup-switch-track { flex: none; width: 52px; height: 32px; padding: 3px; border: 1.5px solid var(--wr-field-border); border-radius: 99px; background: var(--wr-sunk); transition: background-color .15s, border-color .15s; }
 .wr-setup-switch-track::after { content: ''; display: block; width: 23px; height: 23px; border-radius: 50%; background: var(--wr-field-border); transition: transform .2s var(--wr-ease), background-color .15s; }

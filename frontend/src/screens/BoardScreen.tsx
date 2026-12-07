@@ -1,5 +1,3 @@
-// 전국 점령 상황판. 칸 주인은 밝히지 않고 시·구(부산) 또는 시·도 단위로 묶어
-// 지역별 점령 칸 수와 가장 많이 차지한 러너(로그인했을 때만)를 보여줍니다.
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Polygon, useMap } from 'react-leaflet';
 import { latLngBounds, type LeafletEvent, type Path } from 'leaflet';
@@ -24,7 +22,6 @@ function FitHexes({ corners }: { corners: Position[] }) {
   return null;
 }
 
-/** 지역 하나: 점령 칸 수, 1위 러너와 그 몫(막대), 내 칸. */
 function RegionRow({ region, rank, me }: { region: Region; rank: number; me?: string }) {
   const leaderIsMe = Boolean(me && region.leader?.username === me);
   return <li className="wr-board-region">
@@ -66,11 +63,9 @@ export default function BoardScreen({ onLogin, onRun }: { onLogin: () => void; o
   const corners = useMemo(() => hexes.flatMap(hex => hex.positions), [hexes]);
   const busiest = Math.max(1, ...hexes.map(hex => hex.cells));
   const myRegions = board?.regions.filter(region => region.mine > 0).length ?? 0;
-  // 서버는 모든 지역을 주지만, 목록에는 점령된 지역만 둡니다.
   const occupied = board?.regions.filter(region => region.cells > 0) ?? [];
   const empty = (board?.regions.length ?? 0) - occupied.length;
 
-  // 점령이 많은 구역일수록 진하게. CSS의 기본 채움보다 앞서도록 그려질 때 인라인으로 정합니다.
   const shade = (cells: number) => ({ add: (event: LeafletEvent) => {
     const element = (event.target as Path).getElement() as SVGElement | undefined;
     element?.style.setProperty('fill-opacity', String(0.12 + 0.5 * Math.sqrt(cells / busiest)));

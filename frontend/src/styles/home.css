@@ -1,9 +1,6 @@
-/* 홈: 벤토 격자. 두 칸 너비 판 하나 → 반 칸 둘(최근 러닝 · 부산 대회) → 두 칸 너비 영토 · 순위 · 코스.
-   모든 칸은 같은 흰 면 · 1px 선 · 16px 모서리로, 크기와 위치만으로 중요도를 나눕니다. */
 .wr-bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .wr-bento > * { grid-column: 1 / -1; min-width: 0; }
 .wr-bento > .wr-mini { grid-column: auto; }
-/* 2열일 때 반 칸이 하나뿐이면 두 칸을 다 씁니다. */
 @container main (max-width: 719px) {
   .wr-bento > .wr-mini:not(.wr-mini + .wr-mini):not(:has(+ .wr-mini)) { grid-column: 1 / -1; }
 }
@@ -22,7 +19,6 @@
 .wr-bento-wide .wr-course-link { margin-top: 0; border-radius: var(--wr-radius); }
 .wr-bento-wide .wr-course-page { margin-top: 0; }
 
-/* 이번 주 판: 제목·설명 옆에 그림, 아래로 큰 거리 · 코스 구간 · 시작 버튼 */
 .wr-board { padding: 18px 20px 20px; }
 .wr-board-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .wr-board-head > div { min-width: 0; padding-top: 2px; }
@@ -40,7 +36,6 @@
 .wr-score small { color: var(--wr-ink); font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .wr-board > .wr-start-button { margin-top: 20px; }
 
-/* 코스 구간: ▷ 나 ─── ○ 앞 순위. 달린 만큼 주황 실선이 차오릅니다. */
 .wr-leg { margin-top: 18px; }
 .wr-leg-track { display: flex; align-items: center; gap: 6px; }
 .wr-leg-track .wr-course-mark { width: 22px; height: 22px; }
@@ -49,7 +44,6 @@
 .wr-leg-labels { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--wr-muted); font-size: 13px; font-weight: 600; }
 .wr-leg-labels strong { color: var(--wr-ink); font-size: 17px; }
 
-/* 반 칸: 제목 · 큰 값 · 이름 · 날짜. 칸 전체가 버튼입니다. */
 .wr-mini { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 148px; padding: 16px; font: inherit; text-align: left; transition: border-color .15s, transform .2s var(--wr-ease); }
 .wr-mini:active { transform: scale(.98); }
 .wr-mini-title { color: var(--wr-muted); font-size: 13px; font-weight: 700; }
@@ -59,7 +53,6 @@
 .wr-mini > .wr-muted { margin-top: auto; padding-top: 4px; font-size: 12px; }
 .wr-recent-badge { margin-left: 6px; padding: 0 6px; border: 1px solid var(--wr-border); border-radius: 999px; color: var(--wr-muted); font-size: 11px; font-weight: 700; vertical-align: 1px; }
 
-/* 영토 · 순위 칸 */
 .wr-turf { scroll-margin-top: 16px; }
 .wr-week-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .wr-week-heading .wr-link-button { margin: -10px -4px -10px 0; }
@@ -71,7 +64,6 @@
 .wr-race-gap { color: var(--wr-accent-ink); font-family: var(--wr-font-num); font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .wr-race-estimate { margin: 2px 0 0; }
 .wr-race-chase { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--wr-radius-control); background: var(--wr-tint); color: var(--wr-ink); font-size: 14px; font-weight: 600; }
-/* 칸 안의 순위 목록은 따로 테두리를 두르지 않고 칸 끝까지 선으로만 나눕니다. */
 .wr-tile .wr-ranking-list { margin: 14px -20px -20px; border-width: 1px 0 0; border-radius: 0; }
 
 @media (hover: hover) {
@@ -84,11 +76,9 @@
   .wr-week-map, .wr-tile .wr-ranking-list { margin-inline: -16px; margin-bottom: -18px; }
   .wr-mini-value { font-size: 28px; }
 }
-/* 아주 좁은 본문(320px 휴대폰): 반 칸이 너무 좁아지면 한 줄씩 쌓습니다. */
 @container main (max-width: 340px) {
   .wr-bento > .wr-mini { grid-column: 1 / -1; min-height: 0; }
 }
-/* 넓은 본문(태블릿·데스크톱·가로 휴대폰): 4열 벤토. 판과 영토 지도를 나란히, 순위는 오른쪽에 길게. */
 @container main (min-width: 720px) {
   .wr-bento {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -106,7 +96,6 @@
   .wr-bento:not(:has(> .wr-mini-recent)) > .wr-mini-event { grid-area: recent / recent / recent / event; }
   .wr-bento > .wr-race-tile { grid-area: race; align-self: start; }
   .wr-bento > .wr-bento-wide { grid-area: course; align-self: start; }
-  /* 영토 지도는 판 높이에 맞춰 남은 자리를 채웁니다. */
   .wr-turf > .wr-week-map { flex: 1; min-height: 240px; height: auto; }
   .wr-turf > .wr-rules { margin-bottom: auto; }
 }
@@ -115,7 +104,6 @@
   .wr-mini:active { transform: none; }
 }
 
-/* 내가 없는 동안 빼앗긴 땅 다시보기: 홈 맨 위 한 판. 내 땅(초록)이 빼앗긴 순서대로 흔들리고 금이 간 뒤 남의 땅(보라)이 됩니다. */
 .wr-raid { margin-bottom: 16px; }
 .wr-raid h2 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.35; letter-spacing: -.02em; }
 .wr-raid-count { color: var(--wr-rival-ink); }
@@ -141,7 +129,6 @@
   from { fill: var(--wr-claim); fill-opacity: .6; stroke: var(--wr-claim-ink); }
   to { fill: var(--wr-rival); fill-opacity: .5; stroke: var(--wr-rival-ink); }
 }
-/* 다시보기 진행 막대: 지도 아래 가장자리를 따라 빼앗긴 시간 순서대로 채워집니다. */
 .wr-raid-timeline { position: absolute; z-index: 500; inset: auto 0 0; height: 3px; background: var(--wr-border); }
 .wr-raid-timeline > span { display: block; height: 100%; background: var(--wr-rival); transform-origin: 0 50%; animation: wr-raid-progress 3.3s linear both; }
 @keyframes wr-raid-progress { from { transform: scaleX(0); } }

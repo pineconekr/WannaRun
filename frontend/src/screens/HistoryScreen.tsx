@@ -38,7 +38,6 @@ function fromDevice(record: SavedRun): Item {
 type Meta = { title: string; note: string };
 type Actions = { onSave: (meta: Meta) => Promise<void>; onDelete: () => Promise<void> };
 
-/** 저장한 러닝의 이름·메모 고치기. 경로와 거리는 바꾸지 않습니다. */
 function RecordEdit({ item, onSave, onDelete }: { item: Item } & Actions) {
   const id = useId();
   const [editing, setEditing] = useState(false);
@@ -142,7 +141,6 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
     let request = 0;
     function refresh() {
       const current = ++request;
-      // 새로 받는 동안에도 지난 목록을 그대로 둡니다. 계정이 바뀌었으면 그 계정의 것만 보여줍니다.
       setServerRuns(cachedRunningRecords(token));
       setServerError('');
       if (!token) return;
@@ -168,7 +166,6 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
     return () => { window.removeEventListener('wannarun:records', refresh); window.removeEventListener('storage', refresh); };
   }, [user, attempt]);
 
-  // Match only durable IDs, never approximate dates or distances. Server metadata wins.
   const serverIds = new Set(serverRuns?.map(run => run.id));
   const items = [
     ...(serverRuns ?? []).map(fromServer),
@@ -179,7 +176,6 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
   const shown = items.filter(item => activeFilter === 'all' || item.source === activeFilter);
   const gpsMeters = items.reduce((sum, item) => sum + (item.source === 'gps' ? item.distanceMeters : 0), 0);
   const loading = Boolean(token) && serverRuns === null && !serverError;
-  // 로그인한 채로 이 기기에만 저장한 기록(오프라인 등). 계정에 올리면 랭킹에 들어갑니다.
   const devicePending = serverRuns ? records.filter(record => !record.serverId && !serverIds.has(record.id)) : [];
 
   async function rename(item: Item, meta: Meta) {
@@ -197,9 +193,7 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
     if (item.deviceOnly) { removeRecords(recordKey(user?.id), [item.id]); return; }
     if (!token) throw new Error('로그인하면 삭제할 수 있어요.');
     await deleteRunningRecord(item.id, token);
-    // 지운 러닝이 차지했던 칸은 서버가 이전 주인에게 돌려주므로 내 영토를 다시 받아 옵니다.
-    syncTerritory(token).catch(() => { /* 다음에 앱을 열 때 다시 불러옵니다. */ });
-    // 같은 러닝의 기기 사본이 '이 기기 기록'으로 되살아나지 않게 함께 지웁니다.
+    syncTerritory(token).catch(() => {});
     const copies = records.filter(record => (record.serverId ?? record.id) === item.id).map(record => record.id);
     if (copies.length) removeRecords(recordKey(user?.id), copies);
     else window.dispatchEvent(new Event('wannarun:records'));

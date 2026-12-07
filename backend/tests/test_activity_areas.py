@@ -19,7 +19,6 @@ def test_areas_are_coarse_cells_counting_rankable_runs_only(api):
         runner = User(username="area_runner", password_hash="not-used")
         db.add(runner)
         db.flush()
-        # 같은 2km 칸 안의 두 경로, 다른 칸으로 넘어가는 경로 하나, 집계되지 않는 데모·기존 기록
         db.add_all([
             run(runner.id, [[35.1688, 129.1258], [35.1690, 129.1262]]),
             run(runner.id, [[35.1701, 129.1249]]),

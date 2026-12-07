@@ -1,4 +1,3 @@
-// 홈: 이번 주 현황판. 이번 주 거리, 앞 순위까지 남은 거리, 최근 러닝, 내 영토를 보여줍니다.
 import React, { forwardRef, useEffect, useState } from 'react';
 import { useAuth } from '../components/AuthProvider';
 import TerritoryMap from '../components/map/TerritoryMap';
@@ -21,7 +20,6 @@ type Week = { distanceMeters: number; runs: number; standings: Entry[] | null; r
 
 const CHASE_WARNING_METERS = 500;
 
-// 게스트 기록은 이 기기 시간 기준 월요일 0시부터 셉니다.
 function startOfLocalWeek(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   start.setDate(start.getDate() - (start.getDay() + 6) % 7);
@@ -30,7 +28,6 @@ function startOfLocalWeek(now = new Date()) {
 
 function useWeek(): { week: Week | null; error: string; retry: () => void } {
   const { user, token } = useAuth();
-  // 다시 불러오는 동안에도 이전 값을 유지해 화면이 접혔다 펴지지 않게 합니다.
   const [week, setWeek] = useState<Week | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -87,10 +84,8 @@ function useWeek(): { week: Week | null; error: string; retry: () => void } {
   return { week, error, retry: () => setAttempt(value => value + 1) };
 }
 
-/** 내 순위와 바로 위·아래 러너. */
 type Around = { me: Entry; above: Entry | undefined; below: Entry | undefined };
 
-/** 내 순위 바로 위·아래 러너. 내가 랭킹에 없으면 null. */
 function neighbours(standings: Entry[], userId: string): Around | null {
   const index = standings.findIndex(entry => entry.user_id === userId);
   if (index < 0) return null;
@@ -100,7 +95,6 @@ function neighbours(standings: Entry[], userId: string): Around | null {
   return { me, above, below };
 }
 
-/** 최근 러닝 페이스로 거리를 달리는 데 걸릴 분. 페이스를 모르면 null. */
 function minutesAtPace(meters: number, recent: Recent | null) {
   if (!recent || recent.distanceMeters <= 0 || recent.durationSeconds <= 0) return null;
   return Math.max(1, Math.ceil(meters / (recent.distanceMeters / recent.durationSeconds) / 60));
@@ -146,14 +140,12 @@ function RaceSkeleton() {
   </div>;
 }
 
-/** 앞 순위까지 채운 비율(0–1). 1위면 1, 순위가 없으면 null. */
 function rankProgress(around: Around | null) {
   if (!around) return null;
   if (!around.above) return 1;
   return around.above.total_distance_m > 0 ? Math.min(1, around.me.total_distance_m / around.above.total_distance_m) : 0;
 }
 
-/** 이번 주 내 위치에서 앞 순위까지를 오리엔티어링 코스의 한 구간처럼 그립니다. 1위면 도착 기호까지 다 채웁니다. */
 function CourseLeg({ around }: { around: Around }) {
   const { me, above } = around;
   const gap = above ? above.total_distance_m - me.total_distance_m : 0;

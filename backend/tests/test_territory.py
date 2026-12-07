@@ -10,8 +10,8 @@ from backend.models import Run, TerritoryCell, TerritoryOwner
 from backend.territory import H3_RESOLUTION, cells_along, rebuild_all
 from backend.tests.conftest import register_and_login
 
-EAST = [[35.1688, 129.1258], [35.1688, 129.1300]]  # 약 380m
-EAST_LONGER = [[35.1688, 129.1258], [35.1688, 129.1340]]  # EAST를 포함하고 더 멀리 감
+EAST = [[35.1688, 129.1258], [35.1688, 129.1300]]
+EAST_LONGER = [[35.1688, 129.1258], [35.1688, 129.1340]]
 
 
 def post_run(client, headers, path, distance_m=380, source="gps", **extra):
@@ -36,14 +36,11 @@ def test_cells_along_is_ordered_unique_and_connected():
     assert len(cells) == len(set(cells)) > 2
     assert cells[0] == h3.latlng_to_cell(35.1688, 129.1258, H3_RESOLUTION)
     assert cells[-1] == h3.latlng_to_cell(35.1688, 129.1300, H3_RESOLUTION)
-    # 이어진 칸은 서로 이웃해야 합니다(경로에 구멍이 없음).
     assert all(h3.are_neighbor_cells(a, b) for a, b in zip(cells, cells[1:]))
-    # 같은 칸을 다시 지나가도 늘지 않습니다.
     assert cells_along(EAST + EAST[::-1]) == cells
 
 
 def test_cells_match_the_frontend_golden_file():
-    # frontend/tests/territory.test.ts가 같은 파일로 프론트의 계산을 검사합니다. 둘이 같아야 미리보기와 저장값이 일치합니다.
     golden = json.loads((Path(__file__).parents[2] / "frontend" / "tests" / "territory-golden.json").read_text("utf-8"))
     assert golden
     for name, case in golden.items():
@@ -51,7 +48,6 @@ def test_cells_match_the_frontend_golden_file():
 
 
 def test_gps_jump_does_not_fill_cells_in_between():
-    # 약 20km 떨어진 두 점: 사이를 채우면 수천 칸이 되므로 양 끝 칸만 남깁니다.
     assert len(cells_along([[35.1688, 129.1258], [35.30, 129.30]])) == 2
 
 
@@ -67,7 +63,6 @@ def test_run_claims_territory_and_later_run_only_adds_new_cells(api):
     post_run(client, headers, EAST_LONGER)
     second = territory(client, headers)
     assert set(first["cells"]) < set(second["cells"])
-    # 영토는 지나간 칸의 합집합입니다(이전 칸은 지워지지 않음).
     assert set(second["cells"]) == set(cells_along(EAST)) | set(cells_along(EAST_LONGER))
 
 
@@ -154,10 +149,8 @@ def test_a_later_run_steals_cells_and_the_old_owner_keeps_their_history(api):
     assert set(after["cells"]) == alice_cells - stolen
     assert after["lost"] == len(stolen)
     assert set(territory(client, bob)["cells"]) == bob_cells
-    # 빼앗겨도 러닝 기록은 그대로입니다.
     assert len(client.get("/api/runs", headers=alice).json()) == 1
 
-    # 다시 달리면 되찾습니다.
     post_run(client, alice, EAST, **at(12))
     assert set(territory(client, alice)["cells"]) == alice_cells | bob_cells
     assert territory(client, bob) == {"resolution": H3_RESOLUTION, "total": 0, "cells": [], "lost": len(bob_cells)}
@@ -168,7 +161,7 @@ def test_an_older_run_saved_later_does_not_steal(api):
     _, _, alice = register_and_login(client, "alice_01")
     _, _, bob = register_and_login(client, "bob_0001")
     post_run(client, alice, EAST, **at(12))
-    post_run(client, bob, EAST_LONGER, **at(10))  # 오프라인으로 늦게 올린 더 오래된 러닝
+    post_run(client, bob, EAST_LONGER, **at(10))
     assert set(territory(client, alice)["cells"]) == set(cells_along(EAST))
     bob_now = territory(client, bob)
     assert set(bob_now["cells"]) == set(cells_along(EAST_LONGER)) - set(cells_along(EAST))
@@ -191,7 +184,6 @@ def test_demo_runs_do_not_take_cells(api):
     _, _, bob = register_and_login(client, "bob_0001")
     post_run(client, alice, EAST, **at(10))
     post_run(client, bob, EAST, source="demo", **at(11))
-    # 지도에 찍은 경로 재생으로는 남의 칸을 빼앗지 못하고 내 칸도 생기지 않습니다.
     assert territory(client, alice)["total"] == len(cells_along(EAST))
     assert territory(client, bob)["total"] == 0
 
@@ -206,7 +198,6 @@ def test_deleting_a_run_returns_the_cells_it_took(api):
     post_run(client, carol, EAST[:1] + [[35.1688, 129.1270]], distance_m=110, **at(12))
     carol_cells = set(territory(client, carol)["cells"])
     assert client.delete(f"/api/runs/{stolen['id']}", headers=bob).status_code == 204
-    # 지운 러닝이 빼앗은 칸은 그 전 주인에게 돌아가고, 더 늦게 지나간 러너의 칸은 그대로입니다.
     assert set(territory(client, alice)["cells"]) == set(cells_along(EAST_LONGER)) - carol_cells
     assert territory(client, alice)["lost"] == len(carol_cells)
     assert set(territory(client, carol)["cells"]) == carol_cells
@@ -220,11 +211,9 @@ def test_clearing_frees_my_cells_and_older_runs_do_not_bring_them_back(api):
     post_run(client, alice, EAST_LONGER, **at(10))
     post_run(client, bob, EAST, **at(11))
     assert client.delete("/api/users/me/territory", headers=bob).status_code == 204
-    # 지운 칸은 빈 칸이 됩니다(이전 주인에게 돌아가지 않음).
     assert territory(client, bob) == {"resolution": H3_RESOLUTION, "total": 0, "cells": [], "lost": 0}
     assert set(territory(client, alice)["cells"]) == set(cells_along(EAST_LONGER)) - set(cells_along(EAST))
     assert area(client, alice).json()["others"] == []
-    # 지우기 전에 시작한 러닝을 늦게 올려도 영토가 되지 않고, 지운 뒤에 시작한 러닝은 다시 차지합니다.
     post_run(client, bob, EAST, **at(12))
     assert territory(client, bob)["total"] == 0
     start = datetime.now(timezone.utc) + timedelta(seconds=1)
@@ -243,7 +232,6 @@ def test_area_splits_mine_and_others_without_naming_owners(api):
     assert set(body["mine"]) == set(cells_along(EAST_LONGER)) - set(cells_along(EAST))
     assert set(body["others"]) == set(cells_along(EAST))
     assert body["truncated"] is False
-    # 영역 밖의 칸은 오지 않습니다.
     assert area(client, alice, south=35.0, west=129.0, north=35.1, east=129.1).json() == {
         "resolution": H3_RESOLUTION, "mine": [], "others": [], "truncated": False,
     }

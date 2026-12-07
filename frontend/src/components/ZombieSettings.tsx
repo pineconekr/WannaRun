@@ -1,5 +1,3 @@
-// 러닝 시작 전 좀비 모드 설정. 규칙은 앱의 코스 기호(▷ 출발 · ○ 통과 · ◎ 도착)로 세 줄,
-// 좀비 단계는 이름보다 실제로 쫓아오는 페이스를 크게 보여 고르게 합니다. 기기에 남겨 다음 러닝에도 그대로 씁니다.
 import React from 'react';
 import { Vibrate, VibrateOff, Volume2, VolumeX, Watch, type LucideIcon } from 'lucide-react';
 import { CourseMark } from './ui';
@@ -9,9 +7,7 @@ import { GRACE_S, HEAD_START_S, SPAWN_GAP_M, ZOMBIE_LEVELS, ZOMBIE_LEVEL_ORDER, 
 type Props = {
   settings: Settings;
   onChange: (next: Settings) => void;
-  /** 평소 속도(m/s)와 그것이 내 기록에서 나왔는지. */
   usual: { speed: number; fromRecords: boolean };
-  /** 워치 알림은 Android 앱에서만 고를 수 있어요. */
   watchAvailable: boolean;
 };
 

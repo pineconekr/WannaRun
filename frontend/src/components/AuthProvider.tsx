@@ -4,7 +4,6 @@ import { syncTerritory } from '../services/territorySync';
 
 type Auth = {
   user: User | null; token: string | null; loading: boolean; error: string;
-  /** 토큰은 있지만 네트워크 문제로 계정을 확인하지 못한 상태 */
   offline: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -16,16 +15,14 @@ function readToken() {
   try {
     const stored = localStorage.getItem(key);
     if (stored) return stored;
-    // 예전 버전은 sessionStorage에 저장했으므로 한 번 옮겨 줍니다.
     const legacy = sessionStorage.getItem(key);
     if (legacy) { localStorage.setItem(key, legacy); sessionStorage.removeItem(key); }
     return legacy;
   } catch { return null; }
 }
 function storeToken(token: string | null) {
-  try { if (token) localStorage.setItem(key, token); else localStorage.removeItem(key); } catch { /* Memory session still works. */ }
+  try { if (token) localStorage.setItem(key, token); else localStorage.removeItem(key); } catch {}
 }
-// 마지막으로 확인한 계정. 앱을 열 때 서버 확인을 기다리지 않고 바로 화면을 띄우는 데 씁니다.
 const userKey = 'wannarun.auth.user';
 function readUser(): User | null {
   try {
@@ -34,7 +31,7 @@ function readUser(): User | null {
   } catch { return null; }
 }
 function storeUser(user: User | null) {
-  try { if (user) localStorage.setItem(userKey, JSON.stringify(user)); else localStorage.removeItem(userKey); } catch { /* 다음 실행 때 서버 확인을 기다릴 뿐입니다. */ }
+  try { if (user) localStorage.setItem(userKey, JSON.stringify(user)); else localStorage.removeItem(userKey); } catch {}
 }
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(readToken);
@@ -70,8 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token, attempt]);
-  // 로그인하면 계정의 영토를, 로그아웃하면 게스트 영토를 보여줍니다. 영토를 못 불러와도 앱은 계속 동작합니다.
-  useEffect(() => { syncTerritory(token).catch(() => { /* 프로필·홈에서 다시 열면 다시 불러옵니다. */ }); }, [token]);
+  useEffect(() => { syncTerritory(token).catch(() => {}); }, [token]);
   async function login(username: string, password: string) {
     const result = await authRequest<{ access_token: string }>('/auth/login', {
       method: 'POST', body: JSON.stringify({ username, password }),
@@ -79,9 +75,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     storeToken(result.access_token); setToken(result.access_token); setError(''); setOffline(false);
   }
   async function logout() {
-    // 서버 요청이 실패해도 이 기기에서는 로그아웃합니다.
     try { await authRequest('/auth/logout', { method: 'POST' }, token || undefined); }
-    catch { /* 토큰은 아래에서 지웁니다. */ }
+    catch {}
     finally { clear(); setError(''); }
   }
   return <Context.Provider value={{ user, token, loading, error, offline, login, logout,

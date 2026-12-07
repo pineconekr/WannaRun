@@ -17,14 +17,11 @@ const periods: { value: Period; label: string }[] = [
 ];
 const metrics: { value: Metric; label: string }[] = [{ value: 'distance', label: '거리' }, { value: 'territory', label: '영토' }];
 
-// 마지막으로 받은 랭킹(계정·기준·기간별). 다시 열면 먼저 보여주고 새로 받습니다.
 const cache = new Map<string, Result>();
 const cacheKey = (userId: string | undefined, metric: Metric, period: Period) => `${userId}:${metric === 'territory' ? 'territory' : `distance:${period}`}`;
 
 const inFlight = new Map<string, Promise<Result>>();
-// 기록이 바뀌면 그 전에 보낸 요청은 같이 쓰지 않습니다.
 window.addEventListener('wannarun:records', () => inFlight.clear());
-// 미리 받기와 화면 열기가 겹치면 요청 하나를 같이 씁니다.
 function loadBoard(token: string, metric: Metric, period: Period): Promise<Result> {
   const id = `${token}:${metric}:${period}`;
   const pending = inFlight.get(id);
@@ -37,9 +34,8 @@ function loadBoard(token: string, metric: Metric, period: Period): Promise<Resul
   return request;
 }
 
-/** 랭킹 탭을 누르기 시작할 때 이번 주 거리 랭킹을 미리 받아 둡니다. */
 export function prefetchLeaderboard(token: string, userId: string) {
-  loadBoard(token, 'distance', 'week').then(value => cache.set(cacheKey(userId, 'distance', 'week'), value), () => { /* 탭을 열면 다시 받습니다. */ });
+  loadBoard(token, 'distance', 'week').then(value => cache.set(cacheKey(userId, 'distance', 'week'), value), () => {});
 }
 
 function metaFor(entry: Entry, entries: Entry[], self: boolean) {

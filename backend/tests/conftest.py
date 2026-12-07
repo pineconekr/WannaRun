@@ -15,7 +15,6 @@ def api():
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
-    # 현황판 집계는 프로세스에 담아 두므로 테스트마다 새 DB에 맞게 비웁니다.
     invalidate_board()
     migrate(engine)
 

@@ -45,7 +45,6 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
     if (firstInvalid) { document.getElementById(`auth-${firstInvalid}`)?.focus(); return; }
     setBusy(true);
     if (signup) {
-      // 계정을 먼저 만들어, 이미 쓰는 아이디는 프로필을 다 채우기 전에 알려 줍니다.
       try {
         const account = await authRequest<User>('/auth/signup', { method: 'POST', body: JSON.stringify({ username: name, password }) });
         setCreatedId(account.id);
@@ -71,7 +70,6 @@ export default function AuthScreen({ onGuest, onSetupChange }: { onGuest?: () =>
     finally { setBusy(false); }
   }
 
-  /** 계정은 이미 만들어졌습니다. 프로필(건너뛰면 null)을 이 기기에 남기고 로그인합니다. */
   async function completeSignup(profile: RunnerProfile | null) {
     if (busy || !createdId) return;
     if (profile) setDraft(profile);

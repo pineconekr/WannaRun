@@ -6,7 +6,6 @@ import {
   type Position,
 } from '../src/services/territory.ts';
 
-// territory.ts touches window only when called, so the shim can follow the import.
 const store = new Map<string, string>();
 let full = false;
 const localStorage = {
@@ -25,8 +24,6 @@ const extended: Position[] = [[35.1688, 129.1258], [35.1688, 129.1340]];
 
 beforeEach(() => { full = false; enterGuestMode(); clearLocalTerritory(); store.clear(); });
 
-// backend/territory.py의 cells_along이 만든 기준값입니다(backend/tests/test_territory.py도 같은 파일을 검사).
-// 서버나 프론트의 칸 선택 규칙을 바꾸면 양쪽을 함께 고치고 이 파일을 다시 만들어야 합니다.
 const golden: Record<string, { path: Position[]; cells: string[] }> =
   JSON.parse(readFileSync(new URL('./territory-golden.json', import.meta.url), 'utf8'));
 
@@ -59,7 +56,6 @@ test('a later run keeps earlier territory and reports only cells it newly claims
   const repeat = claimTerritory([eastward]);
   assert.deepEqual(repeat.added, []);
   assert.equal(repeat.total, second.total);
-  // 결과 화면은 누적 영토가 아니라 이번 러닝이 지나간 칸만 보여줍니다.
   assert.deepEqual(Object.keys(repeat.cells), Object.keys(cellsAlong([eastward])));
 });
 
@@ -76,7 +72,7 @@ test('guest territory persists as a list of H3 ids and is removed only by clearL
 
 test('guest territory is restored from storage after a reload', () => {
   const { total } = claimTerritory([eastward]);
-  enterGuestMode(); // 새로 불러오는 것과 같습니다.
+  enterGuestMode();
   assert.equal(claimTerritory([]).total, total);
 });
 
@@ -104,7 +100,6 @@ test('account mode hides guest territory, shows the server cells and never touch
   assert.equal(claim.total, serverCells.length + claim.added.length);
   assert.equal(store.get(GUEST_KEY), guestStored);
 
-  // 로그아웃하면 게스트 영토로 돌아옵니다.
   enterGuestMode();
   assert.equal(claimTerritory([]).total, JSON.parse(guestStored!).length);
 });
@@ -121,7 +116,6 @@ test('running over a rival cell reports it as stolen and takes it off the rival 
   assert.ok(overlap.length > 0);
   assert.deepEqual(claim.stolen, overlap);
   assert.ok(claim.stolen.every(id => claim.added.includes(id)));
-  // 다시 같은 칸을 지나가면 이미 내 칸이라 빼앗은 칸이 없습니다.
   assert.deepEqual(claimTerritory([extended]).stolen, []);
 });
 
@@ -133,7 +127,6 @@ test('guests never see rivals, and a new area replaces only the cells inside it'
   setAccountCells([]);
   const rivalCells = Object.keys(cellsAlong([eastward]));
   replaceRivalArea(wholeArea, rivalCells);
-  // 다른 곳(영역 밖)을 새로 받아도 기존 칸은 남고, 같은 영역을 빈 결과로 받으면 사라집니다.
   replaceRivalArea({ south: 35.0, west: 129.0, north: 35.1, east: 129.1 }, []);
   assert.equal(claimTerritory([eastward]).stolen.length, rivalCells.length);
   setAccountCells([]);

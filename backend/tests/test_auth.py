@@ -48,7 +48,6 @@ def test_wrong_password_and_unknown_username(api):
         })
         assert response.status_code == 401
         details.add(response.json()["detail"])
-    # 없는 아이디와 틀린 비밀번호를 구분해 알려주지 않습니다.
     assert len(details) == 1
 
 

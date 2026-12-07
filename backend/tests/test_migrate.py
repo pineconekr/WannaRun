@@ -68,11 +68,9 @@ def test_legacy_migration_preserves_accounts_sessions_and_records_and_is_rerunna
             assert run.source == "legacy"
             assert run.title == "오늘의 러닝" and run.note == "" and run.speed_samples == []
             assert run.path == path and run.distance_m == 1000 and run.duration_s == 300
-            # 활동 지역 칸은 기존 기록의 경로로 채웁니다.
             assert run.area_cells == area_cells_of(path) == [[35.11, 129.11], [35.21, 129.19]]
             assert run.started_at == start.replace(tzinfo=None)
             assert run.ended_at == end.replace(tzinfo=None)
-            # ORM/API writes are gps; unclassified direct SQL writers remain legacy.
             new = Run(user_id=user_id, started_at=start, ended_at=end,
                       distance_m=100, duration_s=30, path=[])
             db.add(new)
@@ -85,7 +83,6 @@ def test_legacy_migration_preserves_accounts_sessions_and_records_and_is_rerunna
             db.commit()
         raw_id = str(uuid4())
         with engine.begin() as connection:
-            # The old table object deliberately omits all new fields.
             connection.execute(runs.insert().values(
                 id=raw_id, user_id=user_id, started_at=start, ended_at=end,
                 distance_m=50, duration_s=10, path=[],
@@ -150,14 +147,12 @@ def test_competitive_upgrade_seeds_owners_from_existing_territory_without_revivi
                           ended_at=datetime(2026, 11, day, 0, 10, tzinfo=timezone.utc), distance_m=400, duration_s=600, path=path)
                 db.add(run)
                 db.flush()
-                # carol은 예전에 영토를 지워서 territory_cells에 칸이 없습니다.
                 if name != "carol_01":
                     db.add_all(TerritoryCell(user_id=run.user_id, cell_id=cell, first_run_id=run.id, captured_at=run.started_at)
                                for cell in cells_along(path))
             ids = {name: user.id for name, user in users.items()}
         visits_before = None
         with engine.begin() as connection:
-            # 경쟁 영토 이전의 스키마로 되돌립니다.
             connection.exec_driver_sql("DROP TABLE territory_owners")
             connection.exec_driver_sql("ALTER TABLE users DROP COLUMN territory_cleared_at")
             visits_before = connection.exec_driver_sql("SELECT COUNT(*) FROM territory_cells").scalar()

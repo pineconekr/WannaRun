@@ -12,11 +12,10 @@ from backend.territory import cells_along
 from backend.tests.conftest import register_and_login
 from backend.tests.test_territory import EAST, EAST_LONGER, post_run, territory
 
-# EAST_LONGER에서 EAST 뒤쪽만 지나는 길(약 270m).
 TAIL = [[35.1688, 129.1310], [35.1688, 129.1340]]
-HAEUNDAE_BEACH = [[35.1587, 129.1590], [35.1587, 129.1630]]  # 약 360m
-HAEUNDAE_SHORT = [[35.1630, 129.1590], [35.1630, 129.1610]]  # 약 180m
-SEOUL_CITY_HALL = [[37.5663, 126.9760], [37.5663, 126.9800]]  # 약 350m
+HAEUNDAE_BEACH = [[35.1587, 129.1590], [35.1587, 129.1630]]
+HAEUNDAE_SHORT = [[35.1630, 129.1590], [35.1630, 129.1610]]
+SEOUL_CITY_HALL = [[37.5663, 126.9760], [37.5663, 126.9800]]
 
 
 def ago(**delta) -> dict:
@@ -47,7 +46,6 @@ def test_raids_default_to_the_last_seven_days_and_skip_cells_i_hold(api):
     _, _, carol = register_and_login(client, "carol_01")
     post_run(client, alice, EAST_LONGER, **ago(days=10))
     post_run(client, bob, EAST, **ago(days=9))
-    # 8일 전에 빼앗긴 칸은 한 번도 확인하지 않았어도 보여주지 않습니다.
     assert raids(client, alice) == {"since": None, "total": 0, "cells": []}
 
     post_run(client, carol, TAIL, distance_m=250, **ago(days=1))
@@ -57,12 +55,10 @@ def test_raids_default_to_the_last_seven_days_and_skip_cells_i_hold(api):
     body = raids(client, alice)
     assert body["since"] is None and body["total"] == len(taken)
     assert {cell["cell_id"] for cell in body["cells"]} == taken
-    # 빼앗은 러너는 밝히지 않습니다.
     assert all(set(cell) == {"cell_id", "captured_at", "lat", "lng"} for cell in body["cells"])
     lat, lng = h3.cell_to_latlng(body["cells"][0]["cell_id"])
     assert (body["cells"][0]["lat"], body["cells"][0]["lng"]) == (lat, lng)
 
-    # 되찾은 칸은 더 이상 빼앗긴 칸이 아닙니다.
     post_run(client, alice, TAIL, distance_m=250, **ago(hours=1))
     assert raids(client, alice)["total"] == 0
     assert client.get("/api/users/me/territory/raids").status_code == 401
@@ -132,10 +128,10 @@ def board(client, headers=None):
 
 def test_regions_follow_the_nearest_anchor():
     assert region_of(35.1587, 129.1604).name == "부산 해운대구"
-    assert region_of(35.1577, 129.0592).name == "부산 부산진구"  # 서면
+    assert region_of(35.1577, 129.0592).name == "부산 부산진구"
     assert region_of(37.5663, 126.9779).name == "서울"
-    assert region_of(37.2636, 127.0286).name == "경기"  # 수원
-    assert region_of(35.2285, 128.8894).name == "경남"  # 김해(부산 범위 안)
+    assert region_of(37.2636, 127.0286).name == "경기"
+    assert region_of(35.2285, 128.8894).name == "경남"
     assert region_of(35.8714, 128.6014).name == "대구"
     assert region_of(33.4996, 126.5312).name == "제주"
     assert len({region.id for region in REGIONS}) == len(REGIONS) == 33
@@ -155,7 +151,6 @@ def test_board_hides_leaders_from_guests_and_personalises_for_runners(api):
     assert alice_cells == set(cells_along(HAEUNDAE_BEACH)) and not alice_cells & bob_haeundae
     haeundae_cells = len(alice_cells) + len(bob_haeundae)
 
-    # 새 러닝을 저장하면 담아 둔 집계를 버리고 다시 셉니다.
     guest = board(client)
     assert set(guest) == {"updated_at", "total_cells", "runners", "regions", "hexes"}
     assert guest["total_cells"] == len(alice_cells) + len(bob_cells) and guest["runners"] == 2

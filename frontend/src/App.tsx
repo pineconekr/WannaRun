@@ -20,7 +20,6 @@ function AppContent() {
   const [guest, setGuest] = React.useState(() => localStorage.getItem(GUEST_KEY) === '1');
   const hadUser = React.useRef(false);
 
-  // 로그인하면 게스트 표시를 지우고, 로그아웃하면 첫 화면으로 돌아갑니다.
   React.useEffect(() => {
     if (user) {
       hadUser.current = true;
@@ -38,7 +37,6 @@ function AppContent() {
     setGuest(true);
   }
 
-  // 게스트가 앱 안에서 로그인할 때는 화면을 갈아엎지 않아야 진행 중인 러닝 결과가 보존됩니다.
   if (user || guest || offline) return <HomeScreen />;
   if (loading) return <AuthShell><p className="wr-account" role="status">로그인 정보를 확인하고 있어요…</p></AuthShell>;
   if (error) return <AuthShell><div className="wr-account">

@@ -1,10 +1,3 @@
-"""전국 영토 현황판.
-
-지금 주인이 있는 칸을 지역(backend/regions.py, 가장 가까운 기준점 어림값)과 H3 해상도 6 칸으로 묶어 셉니다.
-모두에게 같은 집계는 프로세스 안에 BOARD_TTL_S초 동안 담아 두고, 칸 주인이 바뀐 트랜잭션이 commit되면 버립니다.
-로그인한 러너의 몫(mine)은 담아 둔 사용자별 칸 수에서 요청마다 꺼냅니다. 로그인하지 않으면 1등 러너 이름을 숨깁니다.
-"""
-
 import threading
 import time
 from collections import Counter
@@ -23,7 +16,6 @@ from backend.schemas import BoardHex, BoardLeader, BoardRegion, TerritoryBoardRe
 
 BOARD_TTL_S = 60
 HEX_RESOLUTION = 6
-# 지역을 정할 때 좌표를 이 크기(도, 약 500m) 격자로 묶어 같은 격자의 칸은 한 번만 계산합니다.
 REGION_GRID = 200
 
 router = APIRouter(prefix="/api/territory", tags=["영토"])
@@ -42,7 +34,6 @@ class _Board:
     generation: int
     total_cells: int
     runners: int
-    # 칸 수 내림차순(같으면 regions.py 순서)인 (지역, 칸 수, 러너 수, 1등).
     regions: list[tuple[Region, int, int, BoardLeader | None]]
     hexes: list[tuple[str, int]]
     mine_regions: dict[str, Counter]
@@ -64,7 +55,6 @@ def invalidate_board() -> None:
 
 
 def mark_board_dirty(db: Session) -> None:
-    """칸 주인이 바뀐 세션에 표시해 두면 commit한 뒤 현황판을 다시 셉니다."""
     db.info[_DIRTY] = True
 
 
@@ -100,7 +90,6 @@ def _build(db: Session, generation: int) -> _Board:
         hexes[parent] += 1
         mine_regions.setdefault(user_id, Counter())[region.id] += 1
         mine_hexes.setdefault(user_id, Counter())[parent] += 1
-    # 1등: 칸이 가장 많은 러너(같으면 사용자 ID 순).
     leaders = {
         region_id: min(totals.owners.items(), key=lambda item: (-item[1], item[0]))
         for region_id, totals in regions.items() if totals.cells
@@ -139,7 +128,6 @@ def board(db: Session) -> _Board:
     current = _cache
     if _fresh(current):
         return current
-    # 만료되면 한 요청만 다시 셉니다. 기다린 요청은 그 결과를 씁니다.
     with _build_lock:
         current = _cache
         if _fresh(current):
@@ -147,7 +135,6 @@ def board(db: Session) -> _Board:
         generation = _generation
         built = _build(db, generation)
         with _lock:
-            # 세는 사이에 주인이 바뀌었으면 담아 두지 않습니다.
             if generation == _generation:
                 _cache = built
         return built
@@ -155,7 +142,6 @@ def board(db: Session) -> _Board:
 
 @router.get("/board", response_model=TerritoryBoardResponse)
 def get_board(db: Db, session: OptionalSession):
-    """전국 지역별 영토 현황. 로그인하면 지역 1등 러너와 내 칸 수를 함께 돌려줍니다."""
     data = board(db)
     user_id = session.user_id if session is not None else None
     mine_regions = data.mine_regions.get(user_id, Counter()) if user_id else Counter()

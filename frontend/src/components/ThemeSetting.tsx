@@ -7,7 +7,6 @@ const OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: '어둡게' },
 ];
 
-/** 설정의 화면 테마 선택. 랭킹 기준 고르기와 같은 알약 버튼 묶음입니다. */
 export function ThemeSetting() {
   const preference = useThemePreference();
   return <section aria-labelledby="theme-setting-title">

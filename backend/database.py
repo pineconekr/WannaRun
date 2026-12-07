@@ -1,6 +1,3 @@
-# 담당: 서솔빈
-# DB 연결·세션 관리
-
 import os
 from collections.abc import Iterator
 from pathlib import Path

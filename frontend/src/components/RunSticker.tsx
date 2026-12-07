@@ -1,6 +1,5 @@
 import React from 'react';
 
-/** 홈 '이번 주' 판의 장식 그림: 웃는 별과 러닝화. 누를 수 없고 화면 상태와 무관합니다. */
 export default function RunSticker() {
   return <svg className="wr-run-sticker" viewBox="0 0 160 150" fill="none" aria-hidden="true" focusable="false">
     <path className="wr-sticker-orbit" d="M12 116c24 26 108 20 132-28" strokeWidth="2" strokeDasharray="3 7" strokeLinecap="round" />

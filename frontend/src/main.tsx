@@ -10,7 +10,7 @@ import "./styles/home.css";
 import "./styles/run.css";
 import "./styles/result.css";
 import "./styles/records.css";
-import "./services/theme"; // 기기 테마 변경을 바로 따라가도록 시작할 때 구독합니다.
+import "./services/theme";
 import App from "./App";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

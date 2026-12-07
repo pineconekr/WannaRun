@@ -1,5 +1,3 @@
-// 지도 위 코스 기호: 출발 삼각형, 도착 이중 원, 출발과 도착이 같은 곳이면 원 안의 삼각형.
-// 오리엔티어링 지도에 겹쳐 찍은 코스처럼 주황 선으로 그리며, 누를 수 없는 표시라 지도 클릭을 가로채지 않습니다.
 import React, { useMemo } from 'react';
 import { Marker } from 'react-leaflet';
 import { divIcon, latLng } from 'leaflet';
@@ -11,7 +9,6 @@ const SHAPES = {
   loop: '<circle cx="14" cy="14" r="11.5" /><path d="M14 7.5 20 18H8Z" />',
 };
 
-// 이 거리 안에서 끝나면 출발점으로 돌아온 코스로 봅니다(왕복 코스 만들기와 같은 기준).
 const LOOP_METERS = 25;
 
 export function CourseMarker({ position, kind, label }: { position: Position; kind: keyof typeof SHAPES; label: string }) {
@@ -24,7 +21,6 @@ export function CourseMarker({ position, kind, label }: { position: Position; ki
   return <Marker position={position} icon={icon} keyboard={false} interactive={false} title={label} />;
 }
 
-/** 경로의 출발·도착 기호. 출발점으로 돌아왔으면 기호 하나로 합칩니다. */
 export function RouteEnds({ route }: { route: Position[] }) {
   if (route.length === 0) return null;
   const start = route[0];

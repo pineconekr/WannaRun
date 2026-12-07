@@ -10,7 +10,6 @@ from backend.runs import run_clock
 from backend.tests.conftest import register_and_login
 from backend.tests.test_runs import RUN
 
-# 기간 경계 테스트는 미래 날짜의 기록도 올리므로, 기록 저장 쪽 시계는 그보다 뒤로 둡니다.
 FAR_FUTURE = datetime(2100, 1, 1, tzinfo=timezone.utc)
 
 
@@ -64,9 +63,7 @@ def test_sql_totals_ties_demo_legacy_exclusion_and_no_private_routes(api):
 
 
 @pytest.mark.parametrize("period,now,start,end", [
-    # Sunday 23:59 KST is still the week that began Monday 2026-11-02 00:00 KST.
     ("week", "2026-11-08T23:59:59+09:00", "2026-11-02T00:00:00+09:00", "2026-11-09T00:00:00+09:00"),
-    # Sunday 23:30 UTC is already Monday 08:30 KST: the new week has begun.
     ("week", "2026-11-08T23:30:00+00:00", "2026-11-09T00:00:00+09:00", "2026-11-16T00:00:00+09:00"),
     ("month", "2026-11-07T12:00:00+00:00", "2026-11-01T00:00:00+09:00", "2026-12-01T00:00:00+09:00"),
     ("month", "2026-12-31T20:00:00+00:00", "2027-01-01T00:00:00+09:00", "2027-02-01T00:00:00+09:00"),
@@ -85,7 +82,6 @@ def test_calendar_boundaries_are_kst_start_inclusive_end_exclusive(api, period, 
         (end - timedelta(microseconds=1), 200),
         (end, 10000),
     ):
-        # Send UTC timestamps so the KST calendar must be applied on the server.
         local = when.astimezone(timezone.utc)
         response = client.post("/api/runs", headers=headers, json={
             **RUN, "started_at": local.isoformat(),
@@ -119,7 +115,6 @@ def test_empty_stats_isolation_and_authentication(api):
 def test_monday_morning_kst_run_counts_in_new_week(api):
     client, _ = api
     _, _, headers = register_and_login(client)
-    # Monday 2026-11-09 10:00 KST; the run at Monday 07:00 KST is Sunday 22:00 UTC.
     app.dependency_overrides[utc_now] = lambda: datetime(2026, 11, 9, 1, tzinfo=timezone.utc)
     app.dependency_overrides[run_clock] = lambda: FAR_FUTURE
     for started_at, distance in (("2026-11-09T07:00:00+09:00", 500), ("2026-11-08T23:00:00+09:00", 9000)):

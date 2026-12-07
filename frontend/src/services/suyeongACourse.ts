@@ -1,7 +1,5 @@
 import { makeRoundTripRoute, type DemoRoutePosition } from "./customDemoRoute";
 
-// 김근형이 지도에서 직접 지정한 수영강 A 코스 왕복 경로.
-// 아래 좌표는 출발점부터 반환점까지이며, 복귀 구간은 같은 길을 역순으로 생성한다.
 export const SUYEONG_A_OUTBOUND: DemoRoutePosition[] = [
   [35.16666743640358, 129.12733018398288],
   [35.16884251860713, 129.1259998083115],

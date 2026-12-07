@@ -79,6 +79,18 @@ uv run python -m backend.seed_demo --remove --yes
 
 `--yes`가 없으면 대상 DB만 출력하고 종료합니다. 데모 기록은 랭킹·영토에 실제 기록처럼 집계되므로 실서비스 DB에는 넣지 마세요.
 
+## 주석 금지와 설계 결정
+
+코드에는 주석을 두지 않습니다. 이름·타입·테스트로 드러내고, 코드만 봐서는 알 수 없는 결정은 [docs/adr](docs/adr/README.md)에, 고쳐야 할 임시방편은 GitHub 이슈(`tech-debt` 라벨)에 남깁니다.
+
+```powershell
+cd frontend
+npm.cmd run lint:comments   # 파일별 주석 수가 comment-baseline.json보다 많으면 실패
+node ../scripts/comments.mjs --summary   # 주석 목록과 지우면 줄어드는 줄 수
+```
+
+기준선은 줄기만 합니다(`node scripts/comments.mjs --ratchet`). 다시 정리할 때는 `/delete-comment` 스킬(`.claude/skills/delete-comment`)을 따릅니다.
+
 ## API
 
 API 문서·테스트: https://wannarun-drab.vercel.app/docs

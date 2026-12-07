@@ -5,9 +5,7 @@ import '../styles/profile-setup.css';
 
 type Props = { initial?: RunnerProfile; busy?: boolean; error?: string; editing?: boolean;
   onSave: (value: RunnerProfile) => void;
-  /** 수정 화면에서 돌아가기. */
   onBack?: (value: RunnerProfile) => void;
-  /** 가입 중: 프로필 없이 바로 시작하기. */
   onSkip?: () => void };
 export default function ProfileSetupScreen({ initial, busy = false, error, editing, onSave, onBack, onSkip }: Props) {
   const [value, setValue] = useState<RunnerProfile>(initial ?? emptyProfile);

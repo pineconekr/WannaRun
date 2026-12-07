@@ -5,7 +5,6 @@ import { formatKm } from '../services/format';
 
 type Props = {
   record: Pick<RunResult, 'distanceMeters' | 'durationSeconds'>;
-  /** 거리 소수 자릿수. 한 번의 러닝은 2, 누적·합계는 1. */
   digits?: 1 | 2;
 };
 

@@ -1,5 +1,3 @@
-// 담당: 김근형
-// 지도·GPS·데모 러닝. 측정은 RunningSession, 저장은 종료 화면에서 처리.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RunMap from '../components/map/RunMap';
 import { LiveClock } from '../components/LiveClock';
@@ -27,27 +25,19 @@ export type { RunResult } from '../services/tracking';
 
 type Position = LocationPosition;
 const NO_CELLS: Territory = {};
-// 이보다 느리면 페이스가 의미 없는 값(수십 분/km)이 되므로 표시하지 않습니다.
 const MIN_PACE_SPEED_MPS = 0.5;
-// 이보다 짧으면 영토·기록으로 남기지 않습니다.
 const MIN_CLAIM_METERS = 50;
 const NOTICE_HOLD_MS = 8000;
 const STALE_FIX_S = 10;
-// 달리는 중 기록을 기기에 남기는 간격. 앱이 닫혀도 이만큼까지만 잃습니다.
 const PERSIST_MS = 3000;
-// 데모 재생 속도(걷는 속도). 데모는 재생 시계가 빨라, 좀비를 단계와 상관없이 재생 속도보다 조금만 빠르게 두어
-// 발표 중에 쫓기다 잡히는 장면이 몇 번 보이게 합니다.
 const DEMO_SPEED_MPS = 1.2;
 const DEMO_ZOMBIE_RATIO = 1.08;
-// 이만큼 위치가 오지 않으면 좀비도 멈춥니다.
 const ZOMBIE_STALE_MS = 5000;
-// 좀비 거리 막대가 보여 주는 범위(m). 오른쪽 끝이 나.
 const ZOMBIE_TRACK_M = 200;
 
 type Zombie = { state: ZombieState; level: ZombieLevel; beacon: ZombieBeacon };
 
 type Preview = { kind: 'idle' } | { kind: 'searching' } | { kind: 'fix'; position: Position; accuracy: number };
-/** 이번 주 랭킹 추격: 출발 시점의 내 주간 거리 기준으로 앞 순위까지 남은 거리. 앞에 아무도 없으면 1위를 지키는 중. */
 type Chase = { targets: { rank: number; gap: number }[]; passed: number | null };
 
 function signalBucket(accuracy: number) {
@@ -57,22 +47,17 @@ function signalBucket(accuracy: number) {
 function previewCopy(preview: Preview) {
   if (preview.kind === 'idle') return '시작을 누르면 위치 권한을 물어봐요.';
   if (preview.kind === 'searching') return 'GPS 신호를 찾고 있어요…';
-  // 오차는 5m 단위로만 바꿔 읽어 주는 문장이 매초 흔들리지 않게 합니다.
   const meters = Math.max(5, Math.round(preview.accuracy / 5) * 5);
   return preview.accuracy <= 20 ? `GPS 준비됐어요 · 오차 약 ${meters}m`
     : `GPS 신호가 약해요 · 오차 약 ${meters}m · 트인 곳에서 잠시 기다려 주세요`;
 }
 
 type Props = {
-  /** claim은 기록할 만큼 움직이지 않은 러닝(50m 미만)이면 null이고, 영토에도 더하지 않습니다. */
   onFinish: (result: RunResult, claim: Claim | null, zombie: ZombieSummary | null) => void;
-  /** 켜지면 바로 GPS 러닝을 시작하고 onAutoStarted로 알립니다. */
   autoStart?: boolean;
   onAutoStarted?: () => void;
   onActiveChange?: (active: boolean) => void;
-  /** 러닝 탭이 보이는 동안만 시작 전 GPS 미리보기를 켭니다. */
   visible: boolean;
-  /** 달리는 중 새로 지난 칸 수. 러닝이 아니면 0. */
   onLiveClaim?: (count: number) => void;
 };
 
@@ -83,10 +68,8 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     return saved.length > 1 ? saved : SUYEONG_A_ROUND_TRIP;
   });
   const [selecting, setSelecting] = useState(false);
-  // 데모 패널이 열렸을 때만 계획 경로(주황 점선)를 지도에 그립니다. 닫혀 있으면 GPS 러닝이 따라갈 코스로 오해합니다.
   const [demoOpen, setDemoOpen] = useState(false);
   const [preview, setPreview] = useState<Preview>({ kind: 'idle' });
-  // 준비 화면에서 미리보기 문구보다 먼저 알려야 할 일(권한 거부, 경로 저장 실패 등).
   const [readyNote, setReadyNote] = useState('');
   const [message, setMessage] = useState('');
   const [stale, setStale] = useState(false);
@@ -107,7 +90,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const liveCellsRef = useRef<Territory>(NO_CELLS);
   const chaseRef = useRef<Chase | null>(null);
   const split = useRef({ km: 0, at: 0 });
-  // 상태 문구: 같은 상태가 이어지면 다시 읽지 않고, km 통과 같은 알림은 8초 동안 덮어쓰지 않습니다.
   const status = useRef({ key: '', text: '', holding: false, timer: 0 });
   const lastFresh = useRef(0);
   const lastBucket = useRef('');
@@ -125,7 +107,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const searching = active && Boolean(run?.waiting);
   const segmentCount = run?.pathSegments.length ?? 0;
   const pathLength = run?.path.length ?? 0;
-  // 끝난 구간은 그대로 두고 지금 그리는 구간만 복사해 새 점이 Polyline에 반영되게 합니다.
   const pathSegments = useMemo(() => run?.pathSegments.map((segment, i, all) => i === all.length - 1 ? segment.slice() : segment) ?? [],
     [run, segmentCount, pathLength]);
   const liveFresh = useMemo(() => Object.keys(liveCells).filter(key => !(key in territory)), [liveCells, territory]);
@@ -135,7 +116,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
 
   function draw() { render(value => value + 1); }
 
-  /** GPS 러닝을 기기에 남깁니다. 데모는 다시 재생하면 되므로 남기지 않습니다. */
   function persist(force = false) {
     const current = session.current;
     if (!current || current.source !== 'gps' || current.phase === 'finished') return;
@@ -160,7 +140,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     current.timer = window.setTimeout(() => { current.holding = false; setMessage(current.text); }, NOTICE_HOLD_MS);
   }
 
-  /** 데모·모의 위치에서는 진동하지 않습니다. */
   function haptic(pattern: number | readonly number[], minGapMs?: number) {
     if (session.current?.source === 'gps' && !simulatedGps.current) buzz(pattern, minGapMs);
   }
@@ -182,7 +161,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     saveZombieSettings(next);
   }
 
-  /** GPS는 내 평소 속도 × 단계로, 내 평소 속도를 넘지 않습니다. 데모만 예외로 재생 속도보다 조금 빠릅니다. */
   function zombieSpeedFor(source: 'gps' | 'demo', level: ZombieLevel) {
     return source === 'demo' ? DEMO_SPEED_MPS * DEMO_ZOMBIE_RATIO : zombieSpeed(usualRef.current, level);
   }
@@ -199,17 +177,14 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     const level = zombieConfig.level;
     zombie.current = {
       state: createZombie(zombieSpeedFor(current.source, level)), level,
-      // 워치 알림은 실제 GPS 러닝에서만. 진동은 haptic이 데모·모의 위치를 걸러 줍니다.
       beacon: createZombieBeacon(zombieConfig, pattern => haptic(pattern, 0), current.source === 'gps'),
     };
   }
 
-  /** 좀비를 지금 러닝 시각까지 움직이고 알림을 내보냅니다. 화면에 보이는 값이 바뀌었으면 true. */
   function moveZombie(current: RunningSession) {
     const chaser = zombie.current;
     if (!chaser || session.current !== current || current.phase === 'finished') return false;
     const demo = current.source === 'demo';
-    // 평소 페이스를 늦게 불러와도 좀비가 출발할 때의 값을 씁니다.
     if (chaser.state.phase === 'waiting') chaser.state.speed = zombieSpeedFor(current.source, chaser.level);
     const events = stepZombie(chaser.state, {
       elapsed: current.elapsed(demo ? simulatedClock.current : Date.now()),
@@ -234,7 +209,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   useEffect(() => {
     if (!visible) return;
     render(value => value + 1);
-    // 홈 코스 카드에서 코스를 불러왔으면 데모 패널을 펼치고 무엇이 바뀌었는지 알립니다.
     const course = takeLoadedCourse();
     if (course) { setDemoOpen(true); setReadyNote(`${course}를 데모 경로로 불러왔어요. 아래 데모 달리기 시작을 누르면 재생해요.`); }
   }, [visible]);
@@ -252,7 +226,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   }, [active]);
   useEffect(() => () => { cleanup.current?.(); window.clearTimeout(status.current.timer); zombie.current?.beacon.stop(); }, []);
   useEffect(() => { onActiveChange?.(active); }, [active, onActiveChange]);
-  // 앱이 닫혀 멈춘 러닝이 있으면 일시정지 상태로 되살립니다.
   useEffect(() => {
     if (session.current) return;
     const saved = readActiveRun() as { simulated?: boolean } | null;
@@ -265,7 +238,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     if (!simulatedGps.current) loadChase(restored);
     draw();
   }, []);
-  // 앱이 백그라운드로 가거나 닫히기 직전에 한 번 더 남깁니다.
   useEffect(() => {
     if (!active) return;
     const flush = () => { if (document.visibilityState === 'hidden') persist(true); };
@@ -280,7 +252,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     startGps();
   }, [autoStart]);
 
-  // 시작 전 GPS 미리보기: 탭이 보이고 러닝 중이 아닐 때만.
   useEffect(() => {
     if (!visible || active) return;
     return previewLocation(
@@ -290,15 +261,12 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     );
   }, [visible, active]);
 
-  // 러닝이 시작되면 계기판을 화면 안으로 가져옵니다.
   useEffect(() => {
     if (!active || !visible || !run || scrolledFor.current === run.id) return;
     scrolledFor.current = run.id;
     liveRef.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [active, visible, run]);
 
-  // 새 칸을 지날 때마다 진동하고, 바깥(홈 HUD 등)에 지금까지 새 칸 수를 알립니다.
-  // 계정의 데모 러닝은 영토가 되지 않으므로 HUD에 더하지 않습니다(결과 화면과 같은 말).
   const previewOnly = Boolean(token) && run?.source === 'demo';
   useEffect(() => {
     if (freshCount > lastFresh.current) haptic(HAPTIC.newCell, 2000);
@@ -306,14 +274,13 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     onLiveClaim?.(previewOnly ? 0 : freshCount);
   }, [freshCount, previewOnly]);
 
-  // 좀비 속도의 기준인 평소 페이스: 이 기기와 계정에 남은 최근 GPS 러닝.
   useEffect(() => {
     if (!zombieConfig.enabled) return;
     let alive = true;
     const runs = new Map<string, PastPace>();
     try {
       for (const record of readRecords(recordKey(user?.id))) if (record.source === 'gps') runs.set(record.id, record);
-    } catch { /* 읽지 못한 기기 기록은 빼고 계산합니다. */ }
+    } catch {}
     const apply = () => {
       if (!alive) return;
       const speed = usualSpeed([...runs.values()]);
@@ -326,18 +293,16 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         if (record.source !== 'demo') runs.set(record.id, { startedAt: record.started_at, distanceMeters: record.distance_m, durationSeconds: record.duration_s });
       }
       apply();
-    }, () => { /* 계정 기록을 못 불러오면 기기 기록만 씁니다. */ });
+    }, () => {});
     return () => { alive = false; };
   }, [token, user?.id, zombieConfig.enabled]);
 
-  // 위치가 오지 않아도(신호 대기·끊김·일시정지) 좀비 상태와 진동 박자는 1초마다 따라갑니다.
   useEffect(() => {
     if (!active || !run || !zombie.current) return;
     const timer = window.setInterval(() => { if (moveZombie(run)) draw(); }, 1000);
     return () => window.clearInterval(timer);
   }, [active, run]);
 
-  // GPS 위치가 10초 넘게 오지 않으면 알립니다.
   useEffect(() => {
     if (phase !== 'running' || run?.source !== 'gps') return;
     const timer = window.setInterval(() => {
@@ -352,7 +317,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     return () => window.clearInterval(timer);
   }, [phase, run]);
 
-  // 웹은 화면이 꺼지면 위치가 끊기므로, 달리는 동안 화면을 켜 둡니다.
   useEffect(() => {
     if (nativeTracking || phase !== 'running' || !('wakeLock' in navigator)) return;
     let lock: WakeLockSentinel | null = null;
@@ -376,7 +340,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   const pickPoint = useCallback((p: Position) => saveRoute([...route, p]), [route]);
   const undoPoint = useCallback(() => saveRoute(route.slice(0, -1)), [route]);
 
-  // 경로를 찍기 시작하면 지도를 화면 위쪽에 맞춰, 지도와 완료·달리기 버튼이 한 화면에 들어오게 합니다.
   const trackerRef = useRef<HTMLDivElement>(null);
   function toggleSelecting(next: boolean) {
     setSelecting(next);
@@ -384,7 +347,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   }
   const toggleTerritory = useCallback(() => setShowTerritory(value => !value), []);
 
-  /** 새로 들어온 점만 칸으로 바꿔 지금까지의 칸에 더합니다. */
   function extendLiveCells(current: RunningSession) {
     const cursor = liveCursor.current;
     const segments = current.pathSegments;
@@ -392,7 +354,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     while (cursor.segment < segments.length) {
       const segment = segments[cursor.segment];
       if (segment.length > cursor.point) {
-        // 직전 점부터 이어야 두 점 사이를 지난 칸도 빠지지 않습니다.
         const cells = cellsAlong([segment.slice(Math.max(0, cursor.point - 1))]);
         for (const key in cells) if (!(key in liveCellsRef.current) && !(added && key in added)) (added ??= {})[key] = cells[key];
         cursor.point = segment.length;
@@ -407,7 +368,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     }
   }
 
-  /** 위치가 기록된 뒤: 칸, km 통과, 랭킹 추격. */
   function afterMove(current: RunningSession, timestamp: number) {
     extendLiveCells(current);
     const km = Math.floor(current.distance / 1000);
@@ -450,14 +410,12 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
     const result = current.finish(current.source === 'demo' ? simulatedClock.current : Date.now());
     if (simulatedGps.current) result.source = 'demo';
     if (current.source === 'demo') {
-      // 데모는 재생 시계가 실제보다 빨리 가서 종료 시각이 미래가 됩니다. 실제로 끝난 지금에 맞춰 당깁니다(서버는 미래 기록을 받지 않아요).
       const ahead = Date.parse(result.endedAt) - Date.now();
       if (ahead > 0) {
         result.startedAt = new Date(Date.parse(result.startedAt) - ahead).toISOString();
         result.endedAt = new Date(Date.parse(result.endedAt) - ahead).toISOString();
       }
     }
-    // 계정의 데모 러닝은 서버가 영토로 받지 않으므로 지나간 칸만 미리 보여 줍니다.
     const claim = result.distanceMeters < MIN_CLAIM_METERS ? null
       : claimTerritory(current.pathSegments, Boolean(token) && result.source === 'demo');
     setConfirmEnd(false);
@@ -479,10 +437,9 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
         .filter(entry => entry.user_id !== user.id && entry.total_distance_m > base)
         .map(entry => ({ rank: entry.rank, gap: entry.total_distance_m - base }))
         .sort((a, b) => a.gap - b.gap);
-      // 앞 순위가 없으면 1위일 때만 보여줍니다(이번 주 기록이 아무도 없으면 숨김).
       if (!targets.length && mine?.rank !== 1) return;
       updateChase({ targets, passed: null });
-    }, () => { /* 랭킹을 못 불러오면 추격 줄만 숨깁니다. */ });
+    }, () => {});
   }
 
   function startGps() {
@@ -499,7 +456,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
   function watchGps(current: RunningSession) {
     cleanup.current = watchLocation(update => {
       if (current !== session.current) return;
-      // 모의 위치로 측정된 기록은 실제 순위에 포함하지 않음.
       if (update.simulated && !simulatedGps.current) { simulatedGps.current = true; updateChase(null); }
       const first = current.waiting;
       if (!current.ingest(update)) {
@@ -569,7 +525,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       run.resume(now);
       lastFixAt.current = Date.now();
       haptic(HAPTIC.resume, 0);
-      // 신호 상태와 같은 키로 두어, 다음 위치가 같은 신호면 이 문구를 바로 덮지 않습니다.
       say('다시 기록하고 있어요', lastBucket.current || 'resumed');
     } else {
       run.pause(now);
@@ -673,7 +628,6 @@ export default function MapScreen({ onFinish, autoStart = false, onAutoStarted, 
       smooth={run?.source !== 'demo'} />
     {!active && <>
       <p className="wr-status" role="status">{readyNote || previewCopy(preview)}</p>
-      {/* 경로를 찍는 동안에는 지도와 데모 조작부만 남기고, 데모 패널이 열려 있으면 러닝 시작을 보조 무게로 낮춥니다. */}
       {!selecting && <button className={`${demoOpen ? 'wr-secondary-button' : 'wr-primary-button'} wr-start-button`} onClick={startGps}>
         러닝 시작
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5Z" /></svg>

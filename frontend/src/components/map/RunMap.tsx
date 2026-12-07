@@ -1,4 +1,3 @@
-// 러닝 화면 지도. 시계가 1초마다 바뀌어도 지도는 위치·경로·칸이 바뀔 때만 다시 그립니다.
 import React, { useEffect } from 'react';
 import { Circle, CircleMarker, MapContainer, Polygon, Polyline, Popup, useMap, useMapEvents } from 'react-leaflet';
 import TerritoryLayer from './TerritoryLayer';
@@ -9,7 +8,6 @@ import { HexIcon } from '../ui';
 import { densestNeighbourhood, useRivalTerritory, type Position, type Territory } from '../../services/territory';
 import { setRaidTargets, useRaidTargets } from '../../services/raids';
 
-/** 되찾을 칸이 있고 아직 위치를 모르면, 그 칸이 가장 많이 모인 동네가 보이게 지도를 맞춥니다. */
 function FitTargets({ targets, position }: { targets: Territory; position: Position | null }) {
   const map = useMap();
   useEffect(() => {
@@ -19,7 +17,6 @@ function FitTargets({ targets, position }: { targets: Territory; position: Posit
   return null;
 }
 
-/** 위치가 가운데 영역을 벗어날 때만 따라갑니다. 화면 밖이면 바로 옮기고, GPS는 부드럽게 미끄러집니다. */
 function MapViewport({ position, smooth, route, showPlan }: { position: Position | null; smooth: boolean; route: Position[]; showPlan: boolean }) {
   const map = useMap();
   useEffect(() => {
@@ -59,7 +56,6 @@ type Props = {
   onUndo: () => void;
   segments: Position[][];
   position: Position | null;
-  /** 시작 전 미리보기의 위치 오차(m). 있으면 위치 주변에 원으로 보여줍니다. */
   accuracy: number | null;
   smooth: boolean;
 };
@@ -72,7 +68,6 @@ function RunMap({
   const rivals = useRivalTerritory();
   const targets = useRaidTargets();
   const targetCount = Object.keys(targets).length;
-  // className·interactive는 Leaflet 생성 옵션이라 pathOptions가 아닌 prop으로 넘겨야 실제 SVG에 붙습니다.
   return <div className="wr-map-card wr-run-map">
     <div className="wr-tracker-map">
       <MapContainer center={DEFAULT_CENTER} zoom={16} maxZoom={MAX_ZOOM} attributionControl={false} style={{ height: '100%', width: '100%' }}>

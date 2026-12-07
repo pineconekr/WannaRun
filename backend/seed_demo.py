@@ -1,15 +1,3 @@
-"""시연용 데모 러너와 GPS 러닝 기록을 넣거나 지웁니다.
-
-시연 사이트(Neon demo 브랜치):  DATABASE_URL을 demo 브랜치로 두고
-                               uv run python -m backend.seed_demo --yes --password <시연 비밀번호>
-제거:                          같은 명령에 --remove
-
-데모 러너는 아래 DEMO_RUNNERS 아이디로만 만들고 지웁니다. 다른 계정은 건드리지 않습니다.
-다시 실행하면 데모 러너의 기록만 오늘 기준으로 새로 만듭니다(중복 없음).
-기록은 source='gps'라서 랭킹·개인 통계에 실제 기록처럼 집계되고 영토 칸도 차지합니다.
-실서비스(production 브랜치)에 넣으면 실제 사용자 랭킹·영토에 섞이므로 demo 브랜치에만 넣습니다.
-"""
-
 import argparse
 import math
 import random
@@ -24,7 +12,6 @@ from backend.auth import password_hasher
 from backend.models import AuthSession, Run, TerritoryCell, TerritoryOwner, User
 from backend.territory import claim_run
 
-# (아이디, 평균 페이스 초/km, 러닝 횟수, 평소 거리 km)
 DEMO_RUNNERS = (
     ("demo_gwangalli", 300, 9, 8.0),
     ("demo_suyeong_river", 330, 8, 6.5),
@@ -44,7 +31,6 @@ DEMO_RUNNERS = (
 )
 DEMO_USERNAMES = tuple(runner[0] for runner in DEMO_RUNNERS)
 
-# 수영강·광안리·남천·센텀·망미 일대 출발점 [위도, 경도]
 STARTS = (
     (35.1688, 129.1258),
     (35.1532, 129.1187),
@@ -110,7 +96,6 @@ def _run(rng: random.Random, user_id: str, pace_s: int, km: float, started: date
 
 
 def seed(engine: Engine, password: str | None = None, now: datetime | None = None) -> str | None:
-    """데모 러너를 만들고 기록을 새로 채웁니다. 새로 만든 계정이 있으면 그 비밀번호를 돌려줍니다."""
     now = now or datetime.now(timezone.utc)
     created_password = None
     with Session(engine) as db, db.begin():
@@ -128,7 +113,6 @@ def seed(engine: Engine, password: str | None = None, now: datetime | None = Non
             db.execute(delete(Run).where(Run.user_id == user.id))
 
             rng = random.Random(username)
-            # 가장 최근 기록은 몇 시간 전이라 이번 주·이번 달 랭킹에도 잡힙니다.
             days_ago = sorted([rng.uniform(0.05, 0.4)] + [rng.uniform(1, HISTORY_DAYS) for _ in range(count - 1)])
             for ago in days_ago:
                 started = now - timedelta(days=ago, hours=1)

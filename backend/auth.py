@@ -1,6 +1,3 @@
-# 담당: 서솔빈
-# 회원가입·로그인·로그아웃
-
 import hashlib
 import secrets
 import time
@@ -30,7 +27,6 @@ def token_digest(token: str) -> str:
 
 
 def find_session(db: Db, credentials: Credentials) -> AuthSession | None:
-    """올바르고 만료되지 않은 토큰의 세션. 없으면 None."""
     if credentials is None:
         return None
     session = db.get(AuthSession, token_digest(credentials.credentials))
@@ -49,7 +45,6 @@ def require_session(db: Db, credentials: Credentials) -> AuthSession:
 
 
 CurrentSession = Annotated[AuthSession, Depends(require_session)]
-# 로그인하지 않아도 되는 API용. 토큰이 없거나 맞지 않으면 None입니다.
 OptionalSession = Annotated[AuthSession | None, Depends(find_session)]
 
 

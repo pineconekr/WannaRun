@@ -1,5 +1,3 @@
-// 접속했을 때 내가 없는 동안 빼앗긴 칸을 다시보기로 보여줍니다.
-// 내 땅(초록)이 빼앗긴 순서대로 흔들리고 금이 간 뒤 남의 땅(보라)으로 바뀌고, 내 칸 수가 함께 줄어듭니다.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Polygon, useMap } from 'react-leaflet';
 import { latLngBounds, type LeafletEvent, type Path } from 'leaflet';
@@ -9,16 +7,13 @@ import { CellCount } from './ui';
 import { fetchRaids, markRaidsSeen, setRaidTargets, type RaidReport } from '../services/raids';
 import { densestNeighbourhood, fromIds, useTerritory, type Territory } from '../services/territory';
 
-// 다시보기 전체 길이. 칸마다 0.7초짜리 장면이 이 시간 안에 빼앗긴 순서대로 이어집니다.
 const REPLAY_MS = 2600;
 const CELL_MS = 700;
 const NO_RIVALS: Territory = {};
 
-// 한 번 받은 보고서와 '확인했어요'는 이 접속 동안 기억해 홈을 다시 열어도 또 보여주지 않습니다.
 let cached: { token: string; report: RaidReport } | null = null;
 let dismissedFor: string | null = null;
 
-/** 빼앗긴 칸이 여러 동네에 흩어져 있으면 가장 많이 빼앗긴 동네에 맞춥니다(부산 전체로 줄면 칸이 안 보여요). */
 function FitRaids({ cells }: { cells: Territory }) {
   const map = useMap();
   useEffect(() => {
@@ -28,7 +23,6 @@ function FitRaids({ cells }: { cells: Territory }) {
   return null;
 }
 
-/** 다시보기 진행도(0→1). 내 칸 수는 이 진행도로 계산해, 영토를 늦게 받아도 끝값이 지금 칸 수와 맞습니다. */
 function useReplayProgress(run: number) {
   const [progress, setProgress] = useState(0);
   useEffect(() => {
@@ -60,7 +54,7 @@ export default function RaidReplay({ token, onReclaim }: { token: string; onRecl
     fetchRaids(token).then(next => {
       cached = { token, report: next };
       if (active) setReport(next);
-    }).catch(() => { /* 다시보기는 덤이라 실패하면 조용히 넘어갑니다. */ });
+    }).catch(() => {});
     return () => { active = false; };
   }, [token, report, dismissed]);
 
@@ -69,7 +63,6 @@ export default function RaidReplay({ token, onReclaim }: { token: string; onRecl
     return fromIds(ordered.current);
   }, [report]);
   const after = Object.keys(mine).length;
-  // 보고서가 도착해 지도가 그려질 때부터 진행도를 셉니다.
   const progress = useReplayProgress(report ? run : -1);
   const shown = after + Math.round((report?.total ?? 0) * (1 - progress));
 
@@ -78,7 +71,7 @@ export default function RaidReplay({ token, onReclaim }: { token: string; onRecl
   function close(reclaim: boolean) {
     dismissedFor = token;
     setDismissed(true);
-    markRaidsSeen(token).catch(() => { /* 다음 접속 때 같은 칸을 다시 보여줄 뿐입니다. */ });
+    markRaidsSeen(token).catch(() => {});
     if (reclaim) { setRaidTargets(ordered.current); onReclaim(); }
   }
 
@@ -86,7 +79,6 @@ export default function RaidReplay({ token, onReclaim }: { token: string; onRecl
   const last = report.cells[report.cells.length - 1]?.captured_at;
   const span = first && last ? (dateLabel(first) === dateLabel(last) ? dateLabel(last) : `${dateLabel(first)}부터 ${dateLabel(last)}까지`) : '';
   const count = report.cells.length;
-  // 빼앗긴 순서대로 장면이 이어지도록, 칸마다 시작 시각을 늦춥니다.
   const delayFor = (id: string) => `${Math.round(ordered.current.indexOf(id) / Math.max(1, count) * REPLAY_MS)}ms`;
   const handlers = (id: string) => ({ add: (event: LeafletEvent) => {
     const element = (event.target as Path).getElement() as SVGElement | undefined;

@@ -1,15 +1,12 @@
-// 랭킹 한 줄. 누르면 그 러너의 활동 지역 지도가 아래에 펼쳐집니다.
 import React, { Suspense, lazy } from 'react';
 import { formatKm } from '../services/format';
 
-// 지도 묶음(Leaflet·markercluster)은 처음 펼칠 때만 불러옵니다.
 const RunnerAreaMap = lazy(() => import('./map/RunnerAreaMap'));
 
 export type RankingEntry = { rank: number; user_id: string; username: string; total_distance_m: number };
 
 type Props = {
   entry: Pick<RankingEntry, 'rank' | 'user_id' | 'username'> & { total_distance_m?: number };
-  /** 오른쪽에 보일 값. 없으면 거리(km)입니다. */
   value?: React.ReactNode;
   self: boolean;
   meta?: string;

@@ -1,16 +1,12 @@
-// 화면 전체에서 같은 사실을 같은 모양으로 보여주기 위한 표기 도우미.
 
-/** 거리(m)를 km 숫자 문자열로. 단일 러닝은 소수 2자리, 누적·합계는 1자리. 천 단위 쉼표 포함. */
 export function formatKm(meters: number, digits: 1 | 2 = 1): string {
   return (meters / 1000).toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** 남은 거리처럼 짧을 수 있는 거리: 1km 미만은 m, 이상은 km(소수 1자리). 단위 포함. */
 export function formatGap(meters: number): string {
   return meters < 1000 ? `${Math.max(1, Math.round(meters / 10) * 10).toLocaleString('ko-KR')}m` : `${formatKm(meters)}km`;
 }
 
-/** 러닝 시각: "11월 7일 (토) 오후 2:54". 올해가 아니면 연도를 붙입니다. */
 export function formatRunDate(iso: string): string {
   const date = new Date(iso);
   const sameYear = date.getFullYear() === new Date().getFullYear();
@@ -20,7 +16,6 @@ export function formatRunDate(iso: string): string {
   });
 }
 
-/** 합계 시간: "5시간 54분", 1시간 미만은 "42분". */
 export function formatHoursMinutes(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds % 3600 / 60);
@@ -29,7 +24,6 @@ export function formatHoursMinutes(seconds: number): string {
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 시작 시각으로 만든 기본 러닝 이름: "토요일 오후 러닝". */
 export function runTitle(iso: string): string {
   const date = new Date(iso);
   const hour = date.getHours();
@@ -38,11 +32,9 @@ export function runTitle(iso: string): string {
   return `${WEEKDAYS[date.getDay()]}요일 ${slot} 러닝`;
 }
 
-// 영토 칸은 H3 해상도 10 육각형이고 평균 넓이는 약 15,050㎡입니다(위치와 무관하게 거의 일정).
 const H3_CELL_AREA_M2 = 15050;
 const FOOTBALL_PITCH_M2 = 105 * 68;
 
-/** 영토 넓이를 축구장 개수로: "축구장 약 12개 넓이". 1개 미만이면 null. */
 export function territoryPitches(cellCount: number): string | null {
   const area = cellCount * H3_CELL_AREA_M2;
   const pitches = Math.round(area / FOOTBALL_PITCH_M2);

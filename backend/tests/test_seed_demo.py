@@ -9,7 +9,7 @@ from backend.models import Run, User
 from backend.seed_demo import DEMO_USERNAMES, remove, seed
 from backend.tests.conftest import register_and_login
 
-NOW = datetime(2026, 11, 11, 9, tzinfo=timezone.utc)  # 수요일
+NOW = datetime(2026, 11, 11, 9, tzinfo=timezone.utc)
 
 
 def test_demo_runners_fill_every_leaderboard_period_and_can_log_in(api):

@@ -17,7 +17,6 @@ import { cachedRunningRecords, getRunningRecords, type RunRecord } from '../serv
 import { readRecords, recordKey, type SavedRun } from '../services/runRecords';
 
 type PersonalStats = { total_distance_m: number; total_duration_s: number; run_count: number };
-// 마지막으로 받은 개인 통계. 프로필을 다시 열면 먼저 보여주고 새로 받습니다.
 let statsCache: { token: string; stats: PersonalStats } | null = null;
 
 function cachedActivityRecords(token: string | null, userId: string) {

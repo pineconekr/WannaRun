@@ -8,7 +8,6 @@ export type BusanEvent = {
   sourceUrl: string;
 };
 
-// KorMarathon 부산 2026 일정 페이지를 2026-11-07 기준으로 정리한 목록입니다.
 export const busanEvents: BusanEvent[] = [
   {
     id: 'sasang-eco-2026',

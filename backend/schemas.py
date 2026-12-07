@@ -1,6 +1,3 @@
-# 담당: 서솔빈
-# 계정·온보딩·러닝 기록 요청·응답
-
 import re
 from datetime import datetime, timezone
 from typing import Annotated, Literal
@@ -45,7 +42,6 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
-# Coordinates are [latitude, longitude]; non-finite values never reach JSON storage.
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 Point = tuple[Latitude, Longitude]
@@ -78,7 +74,6 @@ class RunCreate(RunMetadata):
     source: RunSource = "gps"
     speed_samples: list[SpeedSample] = Field(default_factory=list, max_length=20000)
 
-    # UTC로 통일해 저장. 시간대 없는 값(SQLite 로컬 DB에서 읽은 값 포함)은 UTC로 간주.
     @field_validator("started_at", "ended_at")
     @classmethod
     def to_utc(cls, value: datetime) -> datetime:
@@ -126,7 +121,6 @@ class LeaderboardResponse(BaseModel):
 
 
 class TerritoryResponse(BaseModel):
-    """지금 내가 가진 칸. lost는 지나갔지만 지금은 내 것이 아닌 칸 수입니다."""
 
     resolution: int
     total: int
@@ -135,7 +129,6 @@ class TerritoryResponse(BaseModel):
 
 
 class TerritoryAreaResponse(BaseModel):
-    """지도 영역 안의 칸. 다른 러너의 칸은 주인을 밝히지 않습니다. truncated면 일부만 담았습니다."""
 
     resolution: int
     mine: list[str]
@@ -144,7 +137,6 @@ class TerritoryAreaResponse(BaseModel):
 
 
 class TerritoryRaidCell(BaseModel):
-    """다른 러너에게 빼앗긴 칸. 빼앗은 러너는 밝히지 않습니다. captured_at은 빼앗은 러닝의 시작 시각입니다."""
 
     cell_id: str
     captured_at: datetime
@@ -153,7 +145,6 @@ class TerritoryRaidCell(BaseModel):
 
 
 class TerritoryRaidsResponse(BaseModel):
-    """since(마지막으로 확인한 시각, 없으면 null) 뒤로 빼앗긴 칸. total은 잘리기 전 칸 수입니다."""
 
     since: datetime | None
     total: int
@@ -182,7 +173,6 @@ class BoardHex(BaseModel):
 
 
 class TerritoryBoardResponse(BaseModel):
-    """전국 영토 현황. 로그인하지 않으면 leader는 null, mine은 0입니다."""
 
     updated_at: datetime
     total_cells: int
@@ -203,7 +193,6 @@ class TerritoryLeaderboardResponse(BaseModel):
 
 
 class ActivityArea(BaseModel):
-    """약 2km 격자 칸의 중심 좌표와 그 칸을 지난 GPS 러닝 수."""
 
     lat: float
     lng: float

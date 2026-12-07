@@ -1,4 +1,3 @@
-/* 계정 · 폼 · 프로필 */
 .wr-account { padding: 16px 20px 48px; }
 .wr-main > .wr-account { padding: 0 0 28px; }
 .wr-form { margin-top: 28px; }
@@ -49,7 +48,6 @@
 .wr-error :is(p + button, .wr-secondary-button) { margin-top: 10px; }
 .wr-success { border: 1.5px solid var(--wr-ink); background: var(--wr-surface); color: var(--wr-ink); font-weight: 700; }
 
-/* 프로필 머리 */
 .wr-profile-card { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 20px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
 .wr-profile-card h2 { margin: 0 0 2px; font-size: 21px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .wr-profile-card > div { min-width: 0; }
@@ -69,7 +67,6 @@
 .wr-profile-map { height: 232px; margin-top: 14px; border: 1px solid var(--wr-border); }
 .wr-personal-stats > .wr-muted { margin: 12px 0 0; }
 
-/* 출석·레벨·배지: 계정과 이 기기의 기록을 한 번씩 셉니다. */
 .wr-profile-activity { margin-top: 40px; }
 .wr-profile-activity > .wr-muted { margin: 10px 0 0; }
 .wr-profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
@@ -89,9 +86,7 @@
 .wr-calendar abbr { text-decoration: none; }
 .wr-calendar td { padding: 0; }
 .wr-calendar-day { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border-radius: 8px; color: var(--wr-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-/* 달린 횟수는 먹색 농도로: 없음 → 1회 → 2회 → 3회 이상 */
 .wr-calendar-day.level-0, .wr-calendar-legend .level-0 { background: var(--wr-canvas); }
-/* 1회 칸은 바탕과 면 색 차이가 작아(1.3:1) 흐린 먹색 테두리로 '달린 날'을 구분합니다(비텍스트 3:1 이상). */
 .wr-calendar-day.level-1, .wr-calendar-legend .level-1 { background: var(--wr-heat-1); box-shadow: inset 0 0 0 1.5px var(--wr-muted); color: var(--wr-ink); }
 .wr-calendar-day.level-2, .wr-calendar-legend .level-2 { background: var(--wr-heat-2); color: var(--wr-ink); font-weight: 700; }
 .wr-calendar-day.level-3, .wr-calendar-legend .level-3 { background: var(--wr-ink); color: var(--wr-surface); font-weight: 700; }

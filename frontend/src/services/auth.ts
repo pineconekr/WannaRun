@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
 
-// Android 앱은 자체 WebView origin에서 배포 API로 접속. 웹은 같은 origin의 /api 사용.
 const API_BASE = Capacitor.isNativePlatform()
   ? (import.meta.env.VITE_API_URL || 'https://wannarun-drab.vercel.app').replace(/\/$/, '')
   : '';
@@ -14,12 +13,10 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-/** 서버에 닿지 못한 실패(오프라인 등). ApiError와 구분합니다. */
 export class NetworkError extends Error {
   constructor(message = '인터넷에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.') { super(message); }
 }
 
-// 이보다 오래 응답이 없으면 끊고 다시 시도할 수 있게 합니다. 러닝 저장은 같은 ID로 다시 보내도 한 번만 저장돼요.
 const TIMEOUT_MS = 20_000;
 
 export const UNAUTHORIZED_EVENT = 'wannarun:unauthorized';

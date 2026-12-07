@@ -1,4 +1,3 @@
-// 러너가 달린 지역을 약 2km 칸 단위 마커로 보여주고, 가까운 마커는 묶어서 표시합니다.
 import React, { useEffect, useState } from 'react';
 import { MapContainer, useMap } from 'react-leaflet';
 import { divIcon, marker, markerClusterGroup, type MarkerCluster } from 'leaflet';

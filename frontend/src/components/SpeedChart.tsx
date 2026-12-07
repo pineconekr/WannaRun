@@ -3,12 +3,10 @@ import React, { useId, useMemo } from 'react';
 type SpeedSample = { elapsed_s: number; mps: number };
 type Props = {
   samples: SpeedSample[];
-  /** 러닝 전체 평균 속도(m/s). 없으면 측정값의 평균을 씁니다. */
   averageMps?: number;
   label?: string;
 };
 
-/** limit개 이하로 줄입니다. 구간마다 실제 최저·최고값과 양 끝값만 남기고 값을 지어내지 않습니다. */
 export function thinSamples(samples: SpeedSample[], limit: number) {
   if (samples.length <= limit) return samples;
   const result = [samples[0]];
@@ -35,7 +33,6 @@ function elapsedLabel(seconds: number) {
 
 export function SpeedChart({ samples, averageMps, label = '속도 변화' }: Props) {
   const id = useId();
-  // 러너에게 m/s는 쓸모없는 선택지라 km/h 하나로 보여줍니다.
   const unit = 'km/h';
   const data = useMemo(() => {
     const valid = samples.filter(sample => Number.isFinite(sample.elapsed_s) && sample.elapsed_s >= 0 && Number.isFinite(sample.mps) && sample.mps >= 0)
@@ -53,7 +50,6 @@ export function SpeedChart({ samples, averageMps, label = '속도 변화' }: Pro
   const y = (mps: number) => 170 - mps * multiplier / maxSpeed * 134;
   const points = data.points.map(sample => `${x(sample.elapsed_s)},${y(sample.mps)}`).join(' ');
   const peakKmh = data.maximum * 3.6;
-  // 최고 속도가 평균과 거의 같으면 새로운 정보가 아니라서 숨깁니다.
   const showPeak = peakKmh - (averageMps ?? data.mean) * 3.6 >= 0.5;
 
   return <figure className="wr-speed-chart" aria-labelledby={`${id}-heading`}>

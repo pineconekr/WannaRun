@@ -89,7 +89,6 @@ test('impossible jumps start a new segment without distance or samples', () => {
   run.ingest(fix(1, 129));
   run.ingest(fix(5, 129.0001));
   const before = run.distance;
-  // 4초에 약 900m: 초속 10m를 훌쩍 넘는 튄 위치
   assert.equal(run.ingest(fix(9, 129.01)), true);
   assert.equal(run.distance, before);
   assert.equal(run.samples.length, 1);
@@ -103,7 +102,6 @@ test('impossible jumps start a new segment without distance or samples', () => {
 test('a long gap between fixes starts a new segment without distance', () => {
   const run = new RunningSession('gps', started);
   run.ingest(fix(1, 129));
-  // 60초 뒤 약 90m: 속도는 그럴듯하지만 그사이 경로를 알 수 없음
   run.ingest(fix(61, 129.001));
   assert.equal(run.distance, 0);
   assert.equal(run.samples.length, 0);
@@ -131,7 +129,6 @@ test('a restored run is paused at the snapshot and does not count the time the a
   assert.equal(restored.phase, 'paused');
   assert.equal(restored.id, run.id);
   assert.equal(restored.distance, run.distance);
-  // 앱이 10분 꺼져 있다가 다시 열려 이어 달림
   restored.resume(started + 610_000);
   restored.ingest(fix(615, 129.0006));
   assert.equal(restored.finish(started + 620_000).durationSeconds, 20);
