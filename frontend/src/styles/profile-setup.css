@@ -9,11 +9,8 @@
 .wr-setup-identity { display: grid; justify-items: center; gap: 6px; margin-top: 24px; padding: 24px 20px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); text-align: center; }
 .wr-setup-avatar { display: grid; place-items: center; width: 88px; height: 88px; margin-bottom: 6px; border-radius: 22px; background: var(--wr-ink); color: var(--wr-surface); font-size: 38px; font-weight: 800; }
 .wr-setup-identity strong { max-width: 100%; overflow-wrap: anywhere; font-size: 18px; }
-.wr-setup-identity > span { color: var(--wr-muted); font-size: 12px; }
 .wr-setup-required { margin-left: 6px; color: var(--wr-ink); font-size: 12px; }
-.wr-setup-spec-heading { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 28px; }
-.wr-setup-spec-heading h2 { margin: 0; font-size: 17px; }
-.wr-setup-spec-heading > span { color: var(--wr-muted); font-size: 12px; }
+.wr-setup-spec-heading { margin: 28px 0 0; font-size: 17px; }
 .wr-setup-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .wr-setup-specs label { display: block; margin: 4px 0 10px; }
 .wr-setup-unit { position: relative; }

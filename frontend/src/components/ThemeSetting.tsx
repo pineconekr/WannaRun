@@ -15,6 +15,5 @@ export function ThemeSetting() {
       {OPTIONS.map(option => <button type="button" key={option.value} aria-pressed={preference === option.value}
         onClick={() => setThemePreference(option.value)}>{option.label}</button>)}
     </div>
-    <p className="wr-muted">기기 설정을 고르면 휴대폰의 밝게·어둡게 설정을 따라가요.</p>
   </section>;
 }

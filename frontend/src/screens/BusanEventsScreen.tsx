@@ -15,7 +15,6 @@ export default function BusanEventsScreen({ onBack }: { onBack: () => void }) {
     <section className="wr-events" aria-labelledby="busan-events-title">
       <button type="button" className="wr-link-button wr-back-button" onClick={onBack}><ChevronLeft className="wr-icon-inline" aria-hidden="true" />홈</button>
       <h1 id="busan-events-title">부산 러닝 대회 일정</h1>
-      <p className="wr-description">다가오는 대회와 날짜, 장소, 종목을 확인해 보세요.</p>
 
       {events.length === 0 ? (
         <div className="wr-record-card"><h2>예정된 대회가 없어요</h2></div>

@@ -39,7 +39,7 @@ export default function ZombieSettings({ settings, onChange, usual, support, onA
 
     <ol className="wr-rules wr-zombie-rules" aria-label="좀비 모드 규칙">
       <li><CourseMark kind="start" /><strong>{HEAD_START_S / 60}분 뒤 {SPAWN_GAP_M}m 뒤에서 출발</strong>내가 달린 길을 그대로 따라와요.</li>
-      <li><CourseMark kind="control" /><strong>멈추면 좀비도 멈춰요</strong>신호를 기다리거나 일시정지하면 좀비도 서요. 길부터 살피세요.</li>
+      <li><CourseMark kind="control" /><strong>멈추면 좀비도 멈춰요</strong>신호 앞에서는 길부터 살피세요.</li>
       <li><CourseMark kind="finish" /><strong>잡혀도 잃는 건 없어요</strong>영토와 순위는 그대로, {GRACE_S}초 뒤 다시 쫓아와요.</li>
     </ol>
 
@@ -52,9 +52,9 @@ export default function ZombieSettings({ settings, onChange, usual, support, onA
         </button>)}
       </div>
       <p className="wr-zombie-pace">{usual.fromRecords
-        ? `최근 러닝의 평소 페이스 ${paceFor(usual.speed)}/km 기준이에요. 평소보다 빨리 쫓아오지 않아요.`
+        ? `최근 러닝의 평소 페이스 ${paceFor(usual.speed)}/km 기준이에요.`
         : `기록이 적어 평소 페이스를 ${paceFor(usual.speed)}/km로 잡았어요.`}
-        {usual.serverMissed && ' 계정 기록을 불러오지 못해 이 기기 기록만 봤어요.'} 데모 재생에서는 재생 속도를 평소 페이스로 삼아요.</p>
+        {usual.serverMissed && ' 계정 기록을 불러오지 못해 이 기기 기록만 봤어요.'}</p>
 
       <div className="wr-zombie-alerts" role="group" aria-label="알림">
         {alerts.map(({ key, label, on, off, blocked }) => {

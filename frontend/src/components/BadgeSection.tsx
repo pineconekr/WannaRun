@@ -57,10 +57,7 @@ export default function BadgeSection({ activities }: Props) {
   return (
     <section className="wr-badges" aria-labelledby="badge-title">
       <header className="wr-badges-header">
-        <div>
-          <h2 id="badge-title">미션 배지</h2>
-          <p>러닝 미션을 달성하고 배지를 모아보세요.</p>
-        </div>
+        <h2 id="badge-title">미션 배지</h2>
         <span>{badges.filter((badge) => badge.earned).length}/{badges.length}</span>
       </header>
       <ul className="wr-badge-grid">

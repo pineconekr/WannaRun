@@ -90,7 +90,7 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
     <h1 id="leaderboard-title">함께 달리는 랭킹</h1>
     {!token ? <div className="wr-gate">
       <h2>로그인하고 함께 달려요</h2>
-      <p className="wr-description">다른 러너의 이동 경로는 공개하지 않아요. 영토 지도에는 누구의 칸인지 밝히지 않아요.</p>
+      <p className="wr-description">다른 러너에게 내 경로는 보이지 않아요.</p>
       <button className="wr-primary-button" type="button" onClick={onLogin}>로그인하기</button>
     </div> : <>
       <div className="wr-filters" role="group" aria-label="랭킹 기준">
@@ -104,7 +104,7 @@ export default function LeaderboardScreen({ onLogin }: { onLogin: () => void }) 
         : result.metric === 'territory' ? result.entries.length === 0
           ? <p className="wr-description" role="status">아직 영토를 가진 러너가 없어요. 첫 칸의 주인이 되어 보세요.</p>
           : <>
-            <p className="wr-muted" role="status">지금 가진 칸 수 · 다른 러너가 지나가면 빼앗겨요 · {result.entries.length.toLocaleString('ko-KR')}명</p>
+            <p className="wr-muted" role="status">지금 가진 칸 수 · {result.entries.length.toLocaleString('ko-KR')}명</p>
             <ol className="wr-ranking-list" aria-label="영토 랭킹">
               {result.entries.map(entry => {
                 const self = entry.user_id === user?.id;

@@ -75,7 +75,6 @@ export default function BoardScreen({ onLogin, onRun }: { onLogin: () => void; o
 
   return <section className="wr-page wr-board-page" aria-labelledby="board-title">
     <h1 id="board-title">전국 점령 상황판</h1>
-    <p className="wr-description">칸 주인은 밝히지 않고, 지역마다 가장 많이 차지한 러너만 보여줘요.</p>
     {error ? <RetryError message={error} onRetry={() => setAttempt(value => value + 1)} />
       : !board ? <ListSkeleton label="상황판을 불러오고 있어요" rows={4} />
       : <>
@@ -102,7 +101,7 @@ export default function BoardScreen({ onLogin, onRun }: { onLogin: () => void; o
           <ol className="wr-board-regions">
             {occupied.map((region, index) => <RegionRow key={region.id} region={region} rank={index + 1} me={user?.username} />)}
           </ol>
-          <p className="wr-muted wr-board-note">{empty > 0 && `아직 아무도 차지하지 않은 지역이 ${empty.toLocaleString('ko-KR')}곳 있어요. `}지역은 칸 위치에서 가장 가까운 시·구 중심으로 묶은 대략적인 구분이에요.</p>
+          {empty > 0 && <p className="wr-muted wr-board-note">아직 아무도 차지하지 않은 지역이 {empty.toLocaleString('ko-KR')}곳 있어요.</p>}
         </>}
       </>}
   </section>;

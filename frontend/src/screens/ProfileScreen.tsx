@@ -32,9 +32,7 @@ function TerritorySection({ territory, account }: { territory: Territory; accoun
   return <section aria-labelledby="territory-title">
     <h2 id="territory-title" className="wr-section-title">내 영토 <CellCount value={cellCount} className="wr-profile-cells" /></h2>
     {pitches && <p className="wr-muted wr-profile-pitches">{pitches}</p>}
-    <p className="wr-description">{account
-      ? '영토는 내 계정에 저장돼요. 다른 러너가 내 칸을 더 늦게 지나가면 그 칸을 빼앗겨요. 다시 달리면 되찾을 수 있어요.'
-      : '로그인하지 않으면 영토는 이 기기에만 저장되고, 다른 러너와 겨루지 않아요.'}</p>
+    {!account && <p className="wr-description">로그인하지 않으면 영토는 이 기기에만 저장되고, 다른 러너와 겨루지 않아요.</p>}
     {account && lost > 0 && <p className="wr-muted">다른 러너에게 빼앗긴 칸 {lost.toLocaleString('ko-KR')}칸</p>}
     {cellCount > 0
       ? <TerritoryMap className="wr-profile-map" cells={territory} showRivals={account}
@@ -123,7 +121,6 @@ function ProfileActivities({ userId, token }: { userId: string; token: string | 
       <div><strong>{averageRunsPerWeek.toFixed(1)}</strong><span>평균 러닝 회/주</span></div>
       <div><strong>Lv.{level}</strong><span>러닝 레벨</span></div>
     </div>
-    <p className="wr-muted">출석과 배지는 계정·이 기기 기록을 합쳐요. 저장한 데모도 포함해요.</p>
     <div className="wr-filters" role="group" aria-label="프로필 정보">
       <button id="profile-tab-attendance" type="button" aria-pressed={profileTab === 'attendance'}
         aria-controls="profile-panel-attendance" onClick={() => setProfileTab('attendance')}>출석</button>
@@ -243,14 +240,12 @@ export default function ProfileScreen() {
       <div><dt>키</dt><dd>{profile.height ? `${profile.height} cm` : '미입력'}</dd></div>
       <div><dt>몸무게</dt><dd>{profile.weight ? `${profile.weight} kg` : '미입력'}</dd></div>
     </dl>}
-    {profile && <p className="wr-muted">프로필은 이 기기에만 저장돼요. 다른 러너에게는 랭킹 이름이 보여요.</p>}
     <TerritorySection territory={territory} account />
     <section aria-labelledby="personal-stats-title">
       <h2 id="personal-stats-title" className="wr-section-title">나의 누적 러닝</h2>
       {statsError ? <RetryError message={statsError} onRetry={() => setAttempt(value => value + 1)} />
         : stats === null ? <ListSkeleton label="개인 통계를 불러오고 있어요" rows={1} />
         : stats.run_count > 0 ? <div className="wr-personal-stats">
-          <p className="wr-description">계정에 저장한 러닝 {stats.run_count.toLocaleString('ko-KR')}회(데모 제외)를 모두 더했어요.</p>
           <RunStats digits={1} record={{ distanceMeters: stats.total_distance_m, durationSeconds: stats.total_duration_s }} />
         </div>
         : <p className="wr-description">아직 집계된 러닝이 없어요. 러닝을 마치고 계정에 저장하면 여기에 쌓여요.</p>}

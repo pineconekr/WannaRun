@@ -247,7 +247,7 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
           <span className="wr-sr">{added.toLocaleString('ko-KR')}칸</span>
           지나갔어요
         </h2>
-        <p>데모 러닝은 영토 경쟁에 들어가지 않아 내 땅은 그대로예요. 직접 달리면 이 칸들이 내 땅이 돼요.</p>
+        <p>데모 러닝이라 내 땅은 그대로예요.</p>
       </> : added ? <>
         <h2 id="claim-title">
           <span aria-hidden="true"><CellCount className="wr-claim-count" value={count} signed /></span>

@@ -19,11 +19,10 @@ export default function ProfileSetupScreen({ initial, busy = false, error, editi
       <li className="is-complete">계정</li><li className="is-current" aria-current="step">프로필</li><li>완료</li>
     </ol>}
     <h1 id="setup-title">나를 소개해 주세요</h1>
-    <p className="wr-description">{editing ? '닉네임 외 정보는 비워 둬도 괜찮아요.' : <>계정이 만들어졌어요.<br />프로필은 지금 채우거나 나중에 입력해도 괜찮아요.</>}</p>
+    {!editing && <p className="wr-description">계정이 만들어졌어요.</p>}
     <div className="wr-setup-identity">
       <div className="wr-setup-avatar" aria-label="닉네임 이니셜">{value.anonymous ? '?' : Array.from(value.nickname.trim())[0]?.toUpperCase() || 'W'}</div>
       <strong>{value.anonymous ? '익명의 러너' : value.nickname.trim() || '나만의 러너 이름'}</strong>
-      <span>나만의 이니셜 프로필</span>
     </div>
     <form className="wr-form" noValidate onSubmit={event => {
       event.preventDefault(); if (busy) return;
@@ -36,12 +35,12 @@ export default function ProfileSetupScreen({ initial, busy = false, error, editi
         <label htmlFor="setup-nickname">닉네임 <span className="wr-setup-required">필수</span></label>
         <input id="setup-nickname" maxLength={20} autoComplete="nickname" placeholder="어떤 이름으로 달릴까요?" value={value.nickname}
           onChange={e => update('nickname', e.target.value)} aria-invalid={Boolean(errors.nickname)} aria-describedby="setup-nickname-help" />
-        <small id="setup-nickname-help" className={errors.nickname ? 'wr-field-error' : ''}>{errors.nickname || '이 기기의 내 프로필에 표시되는 이름이에요. 최대 20자'}</small>
+        <small id="setup-nickname-help" className={errors.nickname ? 'wr-field-error' : ''}>{errors.nickname || '최대 20자'}</small>
         <label htmlFor="setup-birthday">생년월일 <span className="wr-muted">선택</span></label>
         <input id="setup-birthday" type="date" min="1900-01-01" max={maxDate} autoComplete="bday" value={value.birthday}
           onChange={e => update('birthday', e.target.value)} aria-invalid={Boolean(errors.birthday)} aria-describedby={errors.birthday ? 'setup-birthday-error' : undefined} />
         {errors.birthday && <small id="setup-birthday-error" className="wr-field-error">{errors.birthday}</small>}
-        <div className="wr-setup-spec-heading"><h2>현재 내 스펙</h2><span>언제든 변경할 수 있어요</span></div>
+        <h2 className="wr-setup-spec-heading">현재 내 스펙</h2>
         <div className="wr-setup-specs">{([['height', '키', 'cm', 50, 250], ['weight', '몸무게', 'kg', 20, 400]] as const).map(([key, label, unit, min, max]) =>
           <div key={key}><label htmlFor={`setup-${key}`}>{label} <span className="wr-muted">선택</span></label>
             <div className="wr-setup-unit"><input id={`setup-${key}`} type="number" inputMode="decimal" step="0.1" min={min} max={max}
@@ -55,7 +54,7 @@ export default function ProfileSetupScreen({ initial, busy = false, error, editi
           <label className="wr-setup-switch"><span><strong>내 신체 정보 숨기기</strong><small>내 프로필 요약에서 생일·키·몸무게를 가려요</small></span>
             <input type="checkbox" role="switch" checked={value.hideSpecs} onChange={e => update('hideSpecs', e.target.checked)} /><span className="wr-setup-switch-track" aria-hidden="true" /></label>
         </div>
-        <p className="wr-notice">프로필은 이 기기에만 저장돼요. 다른 기기로는 옮겨지지 않고, 다른 러너에게는 랭킹에서 아이디가 보여요. 여럿이 함께 쓰는 기기라면 선택 정보는 비워 두세요.</p>
+        <p className="wr-notice">프로필은 이 기기에만 저장되고, 다른 러너에게는 아이디만 보여요. 여럿이 함께 쓰는 기기라면 선택 정보는 비워 두세요.</p>
         {error && <p className="wr-error" role="alert">{error}</p>}
         <button className="wr-primary-button" type="submit">{busy ? '저장 중…' : editing ? '프로필 저장' : '프로필 저장하고 시작하기'}<ArrowRight className="wr-icon-inline" /></button>
         {onSkip && <button className="wr-text-button" type="button" onClick={onSkip}>나중에 입력하기</button>}

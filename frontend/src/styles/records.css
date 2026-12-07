@@ -98,7 +98,6 @@
 .wr-race-ghost { min-height: 60px; background: linear-gradient(var(--wr-sunk), var(--wr-sunk)) 14px 50% / 55% 12px no-repeat; }
 .wr-race-ghost + .wr-race-ghost { border-top: 1px solid var(--wr-border); }
 
-.wr-personal-stats > .wr-description { margin: 8px 0 0; }
 .wr-profile-cells { margin-left: 6px; font-size: 20px; }
 .wr-profile-pitches { margin: 2px 0 0; }
 .wr-guest-territory { margin: 8px 0 28px; padding: 4px 20px 20px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }

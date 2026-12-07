@@ -97,7 +97,6 @@
 .wr-badges { margin-top: 12px; }
 .wr-badges-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .wr-badges-header h2 { margin: 0; font-size: 17px; }
-.wr-badges-header p { margin: 2px 0 0; color: var(--wr-muted); font-size: 13px; }
 .wr-badges-header > span { flex: none; color: var(--wr-ink); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wr-badge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .wr-badge-card { display: grid; justify-items: start; gap: 4px; min-width: 0; padding: 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }

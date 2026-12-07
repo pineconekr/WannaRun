@@ -185,7 +185,7 @@ const HomeTab = forwardRef<HTMLElement, Props>(function HomeTab({ runStatus, onS
   const startLabel = runStatus === 'active' ? '달리는 중 · 화면으로 돌아가기' : runStatus === 'result' ? '저장하지 않은 결과 보기' : '러닝 시작';
   const description = error ? '이번 주 기록을 불러오지 못했어요.'
     : week === null ? '이번 주 기록을 불러오고 있어요…'
-    : week.runs > 0 ? `러닝 ${week.runs}회 · 월요일부터 모은 거리예요.`
+    : week.runs > 0 ? `러닝 ${week.runs}회`
     : cellCount === 0 ? '첫 러닝으로 첫 땅을 차지해 보세요.'
     : '데모를 뺀, 직접 달린 거리만 이번 주 랭킹에 쌓여요.';
 
