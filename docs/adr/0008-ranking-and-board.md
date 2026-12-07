@@ -20,7 +20,7 @@
 - 영토 랭킹은 지금 가진 칸 수 순위이며 기간 구분이 없다. 칸을 빼앗기면 즉시 줄어든다. (`backend/leaderboard.py`)
 - 현황판 지역은 행정구역 경계 대신 가장 가까운 기준점으로 정하는 어림값이다(경계 근처 칸은 옆 지역으로 갈 수 있음). 큰 지역이나 다른 지역을 둘러싼 지역(경기·경북 등)은 기준점을 여럿 둔다. 부산 범위(BUSAN_BOX) 안의 칸은 부산 16개 구·군과 '부산'을 뺀 시·도 기준점(김해·양산 등) 중 가장 가까운 곳으로, 밖은 17개 시·도 기준점 중 가장 가까운 곳으로 정한다. (`backend/regions.py`)
 - 지역 판정 거리는 범위가 좁으므로 경도 차이에 cos(위도)를 곱한 평면 거리로 근사한다. (`backend/regions.py`)
-- 랭킹 항목의 활동 지역 지도 묶음(Leaflet·markercluster)은 처음 펼칠 때만 지연 로드한다. (`frontend/src/components/RankingItem.tsx`)
+- 랭킹 항목의 활동 지역 지도는 처음 펼칠 때만 지연 로드한다. 활동 지역 응답에는 칸마다 시·구 이름(region)을 붙여 글 목록을 만든다. (`frontend/src/components/RankingItem.tsx`)
 - 전국 점령 상황판은 칸 주인을 공개하지 않는다(개인정보). 부산은 시·구, 그 밖은 시·도 단위로 묶어 지역별 점령 칸 수를 보여 주고, 가장 많이 차지한 러너는 로그인한 사용자에게만 보여 준다. (`frontend/src/screens/BoardScreen.tsx`)
 - 게스트 기록의 이번 주는 기기 현지 시간 기준 월요일 0시부터 센다. (`frontend/src/screens/HomeTab.tsx`)
 - 러닝 중 랭킹 추격 줄은 앞 순위가 없으면 1위일 때만 보여 주고, 이번 주 기록이 아무도 없으면 숨긴다. (`frontend/src/screens/MapScreen.tsx`)

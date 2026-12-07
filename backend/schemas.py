@@ -195,10 +195,10 @@ class TerritoryLeaderboardResponse(BaseModel):
 
 
 class ActivityArea(BaseModel):
-
     lat: float
     lng: float
     runs: int
+    region: str
 
 
 class ActivityAreas(BaseModel):

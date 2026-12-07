@@ -34,8 +34,8 @@ def test_areas_are_coarse_cells_counting_rankable_runs_only(api):
     body = response.json()
     assert body["username"] == "area_runner"
     assert body["areas"] == [
-        {"lat": 35.17, "lng": 129.13, "runs": 3},
-        {"lat": 35.19, "lng": 129.13, "runs": 1},
+        {"lat": 35.17, "lng": 129.13, "runs": 3, "region": "부산 해운대구"},
+        {"lat": 35.19, "lng": 129.13, "runs": 1, "region": "부산 해운대구"},
     ]
 
 

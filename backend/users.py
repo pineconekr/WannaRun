@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 
 from backend.auth import CurrentSession, Db
 from backend.models import Run, User
+from backend.regions import region_of
 from backend.schemas import ActivityArea, ActivityAreas, PersonalStats, UserResponse
 
 router = APIRouter(prefix="/api/users", tags=["사용자"])
@@ -58,5 +59,8 @@ def get_activity_areas(user_id: str, db: Db, session: CurrentSession):
     )
     return ActivityAreas(
         username=user.username,
-        areas=[ActivityArea(lat=lat, lng=lng, runs=runs) for (lat, lng), runs in sorted(runs_per_cell.items())],
+        areas=[
+            ActivityArea(lat=lat, lng=lng, runs=runs, region=region_of(lat, lng).name)
+            for (lat, lng), runs in sorted(runs_per_cell.items())
+        ],
     )

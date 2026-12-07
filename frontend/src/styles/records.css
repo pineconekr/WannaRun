@@ -82,13 +82,18 @@
 .wr-runner-area { padding: 4px 14px 16px; background: var(--wr-sunk); animation: wr-unfold .28s var(--wr-ease) both; }
 @keyframes wr-unfold { from { opacity: 0; transform: translateY(-6px); } }
 .wr-area-map { height: 240px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius-control); }
-.wr-runner-area > .wr-muted { margin: 8px 0 0; }
 .wr-runner-area > .wr-notice { margin-top: 8px; background: var(--wr-surface); }
-.wr-area-pin { display: grid; place-items: center; }
-.wr-area-pin > span { width: 18px; height: 18px; border: 3px solid var(--wr-surface); border-radius: 50%; background: var(--wr-rival); box-shadow: var(--wr-float); }
-.wr-area-pin.is-m > span { width: 22px; height: 22px; }
-.wr-area-pin.is-l > span { width: 28px; height: 28px; }
-.wr-area-cluster { display: grid; place-items: center; border: 3px solid var(--wr-surface); border-radius: 50%; background: var(--wr-ink); box-shadow: var(--wr-float); color: var(--wr-surface); font-family: var(--wr-font-num); font-size: 18px; font-weight: 800; }
+.wr-area-glow { pointer-events: none; }
+.wr-area-legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--wr-muted); font-size: 12px; font-weight: 600; }
+.wr-area-ramp { flex: 1; max-width: 160px; height: 8px; border-radius: 999px; background: linear-gradient(to right, color-mix(in srgb, var(--wr-rival) 15%, transparent), var(--wr-rival)); }
+.wr-area-ramp.is-mine { background: linear-gradient(to right, color-mix(in srgb, var(--wr-claim) 15%, transparent), var(--wr-claim)); }
+.wr-area-title { margin: 14px 0 0; font-size: 14px; font-weight: 700; }
+.wr-area-regions { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: area; }
+.wr-area-regions li { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--wr-border); counter-increment: area; font-size: 14px; }
+.wr-area-regions li:first-child { border-top: 0; }
+.wr-area-regions li::before { content: counter(area); min-width: 16px; color: var(--wr-muted); font-family: var(--wr-font-num); font-weight: 800; font-variant-numeric: tabular-nums; }
+.wr-area-regions strong { font-weight: 700; }
+.wr-area-regions span { margin-left: auto; color: var(--wr-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .wr-race-ghost { min-height: 60px; background: linear-gradient(var(--wr-sunk), var(--wr-sunk)) 14px 50% / 55% 12px no-repeat; }
 .wr-race-ghost + .wr-race-ghost { border-top: 1px solid var(--wr-border); }

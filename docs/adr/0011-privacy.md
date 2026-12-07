@@ -12,4 +12,4 @@
 - 지도 영역 칸 응답은 다른 러너의 칸 주인을 밝히지 않는다. 칸이 상한을 넘으면 일부만 담고 truncated로 표시한다. (`backend/schemas.py`)
 - 빼앗긴 칸 응답은 빼앗은 러너를 밝히지 않는다. captured_at은 빼앗은 러닝의 시작 시각이다. (`backend/schemas.py`)
 - 지도 영역 칸은 내 칸과 다른 러너의 칸으로만 나누고 다른 칸의 주인은 알려주지 않는다. (`backend/territory.py`)
-- 러너의 활동 지역은 정확한 경로 대신 약 2km 칸 단위 마커로 보여주고, 가까운 마커는 클러스터로 묶는다. (`frontend/src/components/map/RunnerAreaMap.tsx`)
+- 러너의 활동 지역은 마커 대신 약 2km 칸마다 반경 1.6km의 흐린 그라디언트로 칠해, 겹치는 곳일수록 진해지게 한다. 정확한 점이 없어 위치를 짚어낼 수 없고, 남은 보라·나는 초록이다. 지도는 그림(role="img")으로 두고 자주 달린 시·구 3곳을 글로 함께 보여준다. (`frontend/src/components/map/RunnerAreaMap.tsx`)
