@@ -46,9 +46,13 @@
 .wr-result .wr-form { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--wr-border); }
 .wr-result .wr-success + .wr-primary-button { margin-top: 12px; }
 
-.wr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 12px 0 0; padding: 4px 16px 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
+.wr-stats { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "distance distance distance distance calories calories" "time time pace pace speed speed"; gap: 0; margin: 12px 0 0; padding: 4px 16px 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
 .wr-stats > div { min-width: 0; padding-top: 14px; }
-.wr-stats > div:not(.wr-stat-distance) + div:not(.wr-stat-distance) { padding-left: 12px; border-left: 1px solid var(--wr-border); }
+.wr-stat-distance { grid-area: distance; }
+.wr-stat-calories { grid-area: calories; padding-left: 12px; border-left: 1px solid var(--wr-border); }
+.wr-stat-time { grid-area: time; }
+.wr-stat-pace { grid-area: pace; padding-left: 12px; border-left: 1px solid var(--wr-border); }
+.wr-stat-speed { grid-area: speed; padding-left: 12px; border-left: 1px solid var(--wr-border); }
 .wr-stats dt { color: var(--wr-muted); font-size: 13px; }
 .wr-stats dd {
   margin: 2px 0 0;
@@ -62,9 +66,12 @@
 }
 .wr-stats small { margin-left: 2px; color: var(--wr-muted); font-size: 12px; font-weight: 700; letter-spacing: 0; }
 .wr-stats > div:not(.wr-stat-distance) dd { font-size: 22px; }
-.wr-stat-distance { grid-column: 1 / -1; padding-bottom: 14px; border-bottom: 1px solid var(--wr-border); }
+.wr-stat-distance, .wr-stat-calories { padding-bottom: 14px; border-bottom: 1px solid var(--wr-border); }
+.wr-stat-distance { padding-right: 14px; }
 .wr-stat-distance dd { font-size: 48px; line-height: 1; letter-spacing: -.04em; }
 .wr-stat-distance small { font-size: 18px; }
+.wr-stat-calories dt { font-size: 13px; }
+.wr-stat-calories dd { position: relative; top: 18px; font-size: 21px; }
 
 .wr-speed-chart { margin: 12px 0 0; padding: 16px; border: 1px solid var(--wr-border); border-radius: var(--wr-radius); background: var(--wr-surface); }
 .wr-speed-chart figcaption { font-size: 15px; font-weight: 700; }
@@ -87,6 +94,7 @@
 @media (max-width: 380px) {
   .wr-stats > div:not(.wr-stat-distance) dd { font-size: 21px; }
   .wr-stat-distance dd { font-size: 42px; }
+  .wr-stat-calories dd { font-size: 19px; }
 }
 @media (max-width: 360px) {
   .wr-stats > div:not(.wr-stat-distance) + div:not(.wr-stat-distance) { padding-left: 8px; }
