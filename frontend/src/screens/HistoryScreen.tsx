@@ -11,6 +11,7 @@ import { cellsAlong, type Position } from '../services/territory';
 import type { SpeedSample } from '../services/tracking';
 import { formatKm, formatRunDate } from '../services/format';
 import { syncTerritory } from '../services/territorySync';
+import { loadProfile } from '../services/profile';
 
 type Source = 'gps' | 'demo' | 'legacy';
 type Item = {
@@ -86,7 +87,7 @@ function RecordEdit({ item, onSave, onDelete }: { item: Item } & Actions) {
   </form>;
 }
 
-function RecordBody({ item, ...actions }: { item: Item } & Actions) {
+function RecordBody({ item, weightKg, ...actions }: { item: Item; weightKg: number } & Actions) {
   const cells = useMemo(() => item.path.length ? cellsAlong([item.path]) : null, [item.path]);
   const cellCount = cells ? Object.keys(cells).length : 0;
   return <div className="wr-record-body">
@@ -94,7 +95,7 @@ function RecordBody({ item, ...actions }: { item: Item } & Actions) {
       <TerritoryMap className="wr-record-map" cells={cells} route={item.path} label={`${item.title} 경로와 지나간 칸 ${cellCount}칸을 표시한 지도`} />
       <p className="wr-muted">이 러닝이 지나간 칸 {cellCount.toLocaleString('ko-KR')}칸</p>
     </>}
-    <RunStats record={item} />
+    <RunStats record={item} weightKg={weightKg} />
     <SpeedChart samples={item.samples} />
     {item.note && <p className="wr-record-note">{item.note}</p>}
     <RecordEdit item={item} {...actions} />
@@ -105,7 +106,7 @@ function RecordBody({ item, ...actions }: { item: Item } & Actions) {
   </div>;
 }
 
-function RecordCard({ item, ...actions }: { item: Item } & Actions) {
+function RecordCard({ item, weightKg, ...actions }: { item: Item; weightKg: number } & Actions) {
   const [open, setOpen] = useState(false);
   return <details className="wr-record-card" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>
@@ -119,12 +120,13 @@ function RecordCard({ item, ...actions }: { item: Item } & Actions) {
       </span>
       <span className="wr-record-distance">{formatKm(item.distanceMeters, 2)}<small>km</small></span>
     </summary>
-    {open && <RecordBody item={item} {...actions} />}
+    {open && <RecordBody item={item} weightKg={weightKg} {...actions} />}
   </details>;
 }
 
 export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
   const { user, token } = useAuth();
+  const weightKg = Number(user ? loadProfile(user.id)?.weight : '') || undefined;
   const [serverRuns, setServerRuns] = useState<RunRecord[] | null>(() => cachedRunningRecords(token));
   const [serverError, setServerError] = useState('');
   const [serverAttempt, setServerAttempt] = useState(0);
@@ -260,6 +262,6 @@ export default function HistoryScreen({ onStart }: { onStart?: () => void }) {
       <p className="wr-description">아직 기록이 없어요. 첫 러닝을 마치면 경로·페이스·차지한 칸이 여기에 남아요.</p>
       {onStart && <button type="button" className="wr-primary-button" onClick={onStart}>러닝 시작</button>}
     </div>}
-    {shown.map(item => <RecordCard key={item.key} item={item} onSave={meta => rename(item, meta)} onDelete={() => remove(item)} />)}
+    {shown.map(item => <RecordCard key={item.key} item={item} weightKg={weightKg} onSave={meta => rename(item, meta)} onDelete={() => remove(item)} />)}
   </section>;
 }

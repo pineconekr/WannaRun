@@ -301,14 +301,14 @@ export default function RunScreen({ onHistory, startRequest, onStatusChange, vis
         <h2>기록하기엔 너무 짧았어요</h2>
         <p>50m 이상 달리면 기록과 영토가 남아요.</p>
       </div>
-      <RunStats record={result} weightKg={Number(user ? loadProfile(user.id)?.weight : '') || 60} />
+      <RunStats record={result} weightKg={Number(user ? loadProfile(user.id)?.weight : '') || undefined} />
       <button type="button" className="wr-primary-button" onClick={reset}>다시 준비</button>
     </div>}
     {result && claim && <div className="wr-result">
       {claimSection}
       {!saved && toAccount && rankLine && <p className="wr-rank-impact">{rankLine}</p>}
       <span className="wr-map-badge">{result.source === 'demo' ? '데모 · 순위 제외' : 'GPS 측정'}</span>
-      <RunStats record={result} weightKg={Number(user ? loadProfile(user.id)?.weight : '') || 60} />
+      <RunStats record={result} weightKg={Number(user ? loadProfile(user.id)?.weight : '') || undefined} />
       <p className="wr-muted">{formatRunDate(result.startedAt)} 시작</p>
       <form className="wr-form" onSubmit={event => { event.preventDefault(); void save(); }}>
         <fieldset disabled={saved || saving}>
